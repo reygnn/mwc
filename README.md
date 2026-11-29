@@ -27,7 +27,7 @@ On Ubuntu 26.04, with wlroots 0.19:
     sudo make install
 
 `make` takes wlroots 0.20 where it finds it, else 0.19. Ubuntu's 0.19.2 lacks two
-fixes mwc relies on, see CAVEATS. `make install` puts `mwc` in `/usr/local/bin` and
+fixes mwc relies on, see BUGS. `make install` puts `mwc` in `/usr/local/bin` and
 adds a session entry for display managers such as GDM.
 
 
@@ -455,7 +455,7 @@ checks:
 * `make input-test` drives real clients with a simulated mouse and keyboard and checks
   geometry and focus after every move, resize, maximize, minimize, menu and key binding.
 * What is open, and which protocols any client can use, is written down rather than
-  hidden: see TODO and CAVEATS.
+  hidden: see TODO, BUGS and CAVEATS.
 
 
 ## Testing

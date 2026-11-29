@@ -27,8 +27,8 @@ TODO
 
 * wlroots 0.19 fallen lassen, sobald Ubuntu 0.20 hat (libwlroots-0.20-dev;
   ab und zu mit apt policy nachsehen). Dann tests/Containerfile.ubuntu, den
-  CI-Job ubuntu, wlroots_fixed in tests/lib.sh und den Abschnitt wlroots 0.19.2
-  in CAVEATS streichen. Bis dahin baut mwc gegen beide (Server mit wayrdp auf
+  CI-Job ubuntu, wlroots_fixed in tests/lib.sh und den Absatz zu wlroots 0.19.2
+  in BUGS streichen. Bis dahin baut mwc gegen beide (Server mit wayrdp auf
   Ubuntu 26.04, docs/WAYLAND-RDP.md).
 
 * src/fifo.c auf wlroots 0.20: primary_output() nimmt den Output, auf dem
@@ -93,7 +93,7 @@ TODO
   Zeiger im erlaubten Bereich ist; beim Lösen springt der Zeiger an den
   cursor_hint des Programms. Die Regeln in ein Modul mit Unit-Test.
   Abnahme: Unit-Test der Regeln, ein Fall in tests/pointer.sh (xdgc sperrt,
-  vinput bewegt, Alt+Tab löst), CAVEATS "Pointer capture" gestrichen.
+  vinput bewegt, Alt+Tab löst), BUGS "Pointer capture" gestrichen.
 
 * Prio mittel: Tastenkürzel an VM- und RDP-Viewer abgeben,
   keyboard-shortcuts-inhibit-unstable-v1 (aus rediwm,
@@ -106,7 +106,7 @@ TODO
   einfangen bauen.
   Abnahme: ein Fall in tests/input.sh (mit Recht erreicht Alt+Tab den Client,
   nach Super+Esc wieder mwc, nach einem Fokuswechsel gilt es neu), README,
-  CAVEATS "Shortcuts in VM and RDP viewers" gestrichen.
+  BUGS "Shortcuts in VM and RDP viewers" gestrichen.
 
 * Prio niedrig: Rahmen in der Monitorskalierung zeichnen (aus rediwm,
   devicePixels(logical, scale), 2026-11-22). Nur nötig mit outputScale über
@@ -116,7 +116,7 @@ TODO
   Fenster über zwei Monitoren mit verschiedener Skalierung nimmt die größere.
   Fractional-Scale erst danach.
   Abnahme: Fälle in tests/unit/draw_test.c (Puffergröße und Pixel bei 1, 1.5
-  und 2), ein Fall in tests/outputs.sh, CAVEATS "Scaled monitors" gestrichen.
+  und 2), ein Fall in tests/outputs.sh, BUGS "Scaled monitors" gestrichen.
 
 * Prio niedrig: Sandbox-Filter für privilegierte Protokolle (aus rediwm,
   src/global_filter.zig, 2026-11-22). Ein Programm in einer Sandbox (Flatpak,
