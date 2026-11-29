@@ -15,6 +15,7 @@
  *   Mwm*terminal:                  mwt        for New Window and Super+Return
  *   Mwm*runDialog:                 mrun       the middle button on the desktop
  *   Mwm*screenSaver:               displayOff --stars   Super+Esc
+ *   Mwm*monitorsOff:               displayOff --now     Super+L
  *   Mwm*clipboardRectangleScreenshot, clipboardScreenshot, rectangleScreenshot,
  *     screenshot:                  screenShot -c -r     Print with Shift and Ctrl
  *   Mwm*rootMenuItem:              Files: mfm   a program in the root menu, repeatable
@@ -286,6 +287,7 @@ static const char *const global_resources[] = {
 	"activeBackground", "activeForeground", "background", "foreground", "fontList",
 	"basicBackground", "textForeground", "resizeBorderWidth", "frameBorderWidth",
 	"rootBackground", "wallpaper", "terminal", "runDialog", "screenSaver",
+	"monitorsOff",
 	"clipboardRectangleScreenshot", "clipboardScreenshot", "rectangleScreenshot",
 	"screenshot", "rootMenuItem", "moveOpaque", "keyboardLayout", "keyboardVariant",
 	"keyboardOptions", "keyboardModel", "keyboardRepeatRate", "keyboardRepeatDelay",

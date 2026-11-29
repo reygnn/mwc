@@ -48,6 +48,7 @@ Mwm*clipboardRectangleScreenshot: touch $SMOKE_DIR/shot-clip-rect
 Mwm*screenshot:                   touch $SMOKE_DIR/shot-file
 Mwm*rectangleScreenshot:          touch $SMOKE_DIR/shot-file-rect
 Mwm*screenSaver:                  touch $SMOKE_DIR/saver
+Mwm*monitorsOff:                  touch $SMOKE_DIR/monitors-off
 MWMRC
 # shot <keys> <file> <entry> <n>: the keys run that entry and nothing else, n so far.
 shot() {
@@ -64,6 +65,8 @@ shot ctrl+Print shot-file-rect rectangleScreenshot 3
 shot ctrl+shift+Print shot-file screenshot 4
 do_input key super+Escape
 wait_for "Super+Esc runs Mwm*screenSaver" test -e "$SMOKE_DIR/saver"
+do_input key super+l
+wait_for "Super+L runs Mwm*monitorsOff" test -e "$SMOKE_DIR/monitors-off"
 finish
 rm "$XDG_CONFIG_HOME/mwc/mwmrc"
 

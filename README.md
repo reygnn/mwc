@@ -87,6 +87,7 @@ Added by mwc:
 | Super+T | tiling on or off |
 | Super+G, Super+Tab, Super+1 to 9 | tabs, see Tabs |
 | Super+Esc | screen saver |
+| Super+L | monitors off |
 | Print, Shift+Print | a rectangle or the screen to the clipboard; with Ctrl to a file |
 
 During a move or resize, the arrows nudge the window by 10 px, with Shift by 1 px.
@@ -136,6 +137,7 @@ Global resources:
 | `rootMenuItem` | a program in the root menu, see Root menu |
 | `runDialog` | button 2 on the desktop; default `mrun` |
 | `screenSaver` | Super+Esc; default `displayOff --stars` |
+| `monitorsOff` | Super+L; default `displayOff --now` |
 | `clipboardRectangleScreenshot`, `clipboardScreenshot`, `rectangleScreenshot`, `screenshot` | the Print keys, see Screenshots |
 | `tiling` | `true`: start in tiling mode |
 | `tileMainWidth` | the main tiled window's share of the width, 10 to 90 %, default 55 |

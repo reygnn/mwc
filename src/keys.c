@@ -39,6 +39,7 @@ static const struct binding bindings[] = {
 	{ C | A, C | A, XKB_KEY_Return, 0, 0, KEY_TERMINAL, 0 },
 	{ L, L, XKB_KEY_Return, 0, 0, KEY_TERMINAL, 0 },
 	{ L, ANY, XKB_KEY_Escape, 0, 0, KEY_SCREEN_SAVER, 0 },
+	{ L, ANY, XKB_KEY_l, 0, FOLD, KEY_MONITORS_OFF, 0 },
 	/* Print: a rectangle to the clipboard, the more common need; Shift for the whole
 	 * screen, Ctrl to a file instead. Shift+Print and Ctrl+Print still give Print in
 	 * the usual layouts, Alt+Print gives Sys_Req. */

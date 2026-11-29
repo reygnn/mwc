@@ -647,6 +647,11 @@ static bool run_key(struct server *server, struct key_command cmd, struct view *
 		spawn(saver ? saver : "displayOff --stars");
 		break;
 	}
+	case KEY_MONITORS_OFF: {
+		const char *off = config_get("monitorsOff");
+		spawn(off ? off : "displayOff --now");
+		break;
+	}
 	case KEY_SCREENSHOT: {
 		bool file = cmd.arg & KEY_SHOT_FILE, whole = cmd.arg & KEY_SHOT_WHOLE;
 		const char *shot = config_get(shots[file][whole].resource);

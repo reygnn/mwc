@@ -58,6 +58,10 @@ TEST(programs)
 	CHECK_INT(no_window(L, XKB_KEY_Escape).action, KEY_SCREEN_SAVER);
 	CHECK_INT(no_window(L | S, XKB_KEY_Escape).action, KEY_NONE);
 	CHECK_INT(no_window(L | C, XKB_KEY_Escape).action, KEY_NONE);
+	CHECK_INT(no_window(L, XKB_KEY_l).action, KEY_MONITORS_OFF);
+	CHECK_INT(no_window(L, XKB_KEY_L).action, KEY_MONITORS_OFF);
+	CHECK_INT(no_window(L | S, XKB_KEY_L).action, KEY_NONE);
+	CHECK_INT(no_window(0, XKB_KEY_l).action, KEY_NONE);
 }
 
 TEST(screenshots)
