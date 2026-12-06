@@ -280,6 +280,15 @@ if wlroots_fixed; then
 else
 	echo "skip: scrolling on both axes, wlroots without the fix"
 fi
+# Two fingers on one axis: that axis alone, no stop of the other (0 vertical, 1 horizontal).
+one_axis() { # dx dy axis other
+	clear_log I
+	do_input scroll "$1" "$2"
+	saw "scroll $1 $2 reaches it on axis $3" I "^axis $3"
+	lacks "and stops no scroll on axis $4" I "^stop-axis $4"
+}
+one_axis 10 0 1 0
+one_axis 0 10 0 1
 stop I
 
 # ---- drag and drop ----------------------------------------------------------------------

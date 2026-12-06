@@ -22,6 +22,8 @@
  *   badclient move-press [APP]  a press asks for xdg_toplevel.move
  *   badclient move-late [APP]   a release asks for it with the press's serial, too late
  *
+ * Scrolling logs "axis A" and a stop "stop-axis A", A the wl_pointer axis.
+ *
  * On SIGUSR1 it does a roundtrip and says "synced N": everything mwc sent before then
  * is in the log by now, so a test can tell that something did not come.
  */
@@ -69,7 +71,8 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 	else if (!strcmp(interface, xdg_wm_base_interface.name))
 		wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, 3);
 	else if (!strcmp(interface, wl_seat_interface.name))
-		seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
+		/* 5 for axis_stop */
+		seat = wl_registry_bind(registry, name, &wl_seat_interface, 5);
 	else if (!strcmp(interface, wl_data_device_manager_interface.name))
 		ddm = wl_registry_bind(registry, name,
 			&wl_data_device_manager_interface, 3);
@@ -380,12 +383,31 @@ static void ptr_button(void *d, struct wl_pointer *p, uint32_t serial, uint32_t 
 
 static void ptr_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fixed_t v)
 {
-	printf("axis\n");
+	printf("axis %u\n", a);
+}
+
+static void ptr_frame(void *d, struct wl_pointer *p)
+{
+}
+
+static void ptr_axis_source(void *d, struct wl_pointer *p, uint32_t source)
+{
+}
+
+static void ptr_axis_stop(void *d, struct wl_pointer *p, uint32_t t, uint32_t a)
+{
+	printf("stop-axis %u\n", a);
+}
+
+static void ptr_axis_discrete(void *d, struct wl_pointer *p, uint32_t a, int32_t steps)
+{
 }
 
 static const struct wl_pointer_listener pointer_listener = {
 	.enter = ptr_enter, .leave = ptr_leave, .motion = ptr_motion,
-	.button = ptr_button, .axis = ptr_axis,
+	.button = ptr_button, .axis = ptr_axis, .frame = ptr_frame,
+	.axis_source = ptr_axis_source, .axis_stop = ptr_axis_stop,
+	.axis_discrete = ptr_axis_discrete,
 };
 
 static void kb_keymap(void *d, struct wl_keyboard *k, uint32_t f, int32_t fd, uint32_t s)
@@ -423,9 +445,13 @@ static void kb_modifiers(void *d, struct wl_keyboard *k, uint32_t serial, uint32
 {
 }
 
+static void kb_repeat_info(void *d, struct wl_keyboard *k, int32_t rate, int32_t delay)
+{
+}
+
 static const struct wl_keyboard_listener keyboard_listener = {
 	.keymap = kb_keymap, .enter = kb_enter, .leave = kb_leave, .key = kb_key,
-	.modifiers = kb_modifiers,
+	.modifiers = kb_modifiers, .repeat_info = kb_repeat_info,
 };
 
 static void seat_capabilities(void *d, struct wl_seat *s, uint32_t caps)

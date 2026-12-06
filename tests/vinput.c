@@ -14,7 +14,8 @@
  *   caps on|off        lock or unlock Caps
  *   group N            lock layout group N, counting from 0, of the LAYOUTS given
  *   wheel N            turn the wheel N steps
- *   scroll DX DY       scroll with two fingers, on both axes in one frame
+ *   scroll DX DY       scroll with two fingers, the axes not 0 in one frame: a 0 would
+ *                      be a scroll stop
  *
  * Usage: vinput WIDTH HEIGHT [LAYOUTS]: the size of the headless output, and the XKB
  * layouts of its keymap, default "us" (e.g. "us,ru" for a second group). Key names
@@ -314,11 +315,15 @@ static const char *run_command(char *line)
 	if (strcmp(cmd, "scroll") == 0 && a && b) {
 		int dx = atoi(a), dy = atoi(b);
 		uint32_t t = now_msec();
+		if (!dx && !dy)
+			return "scroll needs an axis not 0";
 		zwlr_virtual_pointer_v1_axis_source(pointer, WL_POINTER_AXIS_SOURCE_FINGER);
-		zwlr_virtual_pointer_v1_axis(pointer, t, WL_POINTER_AXIS_VERTICAL_SCROLL,
-			wl_fixed_from_int(dy));
-		zwlr_virtual_pointer_v1_axis(pointer, t, WL_POINTER_AXIS_HORIZONTAL_SCROLL,
-			wl_fixed_from_int(dx));
+		if (dy)
+			zwlr_virtual_pointer_v1_axis(pointer, t, WL_POINTER_AXIS_VERTICAL_SCROLL,
+				wl_fixed_from_int(dy));
+		if (dx)
+			zwlr_virtual_pointer_v1_axis(pointer, t,
+				WL_POINTER_AXIS_HORIZONTAL_SCROLL, wl_fixed_from_int(dx));
 		zwlr_virtual_pointer_v1_frame(pointer);
 		return NULL;
 	}
