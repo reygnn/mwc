@@ -464,6 +464,15 @@ do_input up right
 do_input up left
 saw "only the last release lets go of it" A2 '^leave'
 
+# The side buttons, which mwc binds to nothing, go to the client like any other.
+do_input move 200 200
+for b in side:275 extra:276 forward:277 back:278; do
+	clear_log A2
+	do_input click "${b%%:*}"
+	saw "$b: A gets the press" A2 "^button ${b#*:} down"
+	saw "$b: and the release" A2 "^button ${b#*:} up"
+done
+
 do_input move 200 200
 clear_log A2
 do_input down left

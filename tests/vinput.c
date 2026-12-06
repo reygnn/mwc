@@ -5,7 +5,7 @@
  *   move X Y           absolute pointer position
  *   glide X Y N        N steps from where the pointer is to X Y, all sent at once,
  *                      as a fast mouse does
- *   down|up|click B    B is left, middle or right
+ *   down|up|click B    B is left, middle, right, side, extra, forward or back
  *   dclick B           a double click, both clicks sent at once
  *   key COMBO          press and release, e.g. "alt+F4", "shift+Escape", "q"
  *   press KEY          press a key and keep it down, until vinput goes
@@ -222,6 +222,14 @@ static const char *do_button(const char *name, bool press, bool release)
 		button = BTN_MIDDLE;
 	else if (strcmp(name, "right") == 0)
 		button = BTN_RIGHT;
+	else if (strcmp(name, "side") == 0)
+		button = BTN_SIDE;
+	else if (strcmp(name, "extra") == 0)
+		button = BTN_EXTRA;
+	else if (strcmp(name, "forward") == 0)
+		button = BTN_FORWARD;
+	else if (strcmp(name, "back") == 0)
+		button = BTN_BACK;
 	else
 		return "unknown button";
 	if (press) {
