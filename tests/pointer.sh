@@ -371,6 +371,14 @@ wait_for "it has the keyboard" has K '^kb-enter'
 do_input key a
 saw "a normal key goes down" K '^key 30 down'
 saw "and up" K '^key 30 up'
+# vinput's key names reach the client as the keys they name.
+for k in Insert:110 F12:88 equal:13 grave:41 bracketleft:26 bracketright:27 \
+	backslash:43 comma:51 Menu:127 less:86 Control_R:97 Alt_R:100 KP_0:82 KP_1:79 \
+	KP_2:80 KP_3:81 KP_4:75 KP_5:76 KP_6:77 KP_7:71 KP_8:72 KP_9:73 KP_Decimal:83 \
+	KP_Add:78 KP_Subtract:74 KP_Multiply:55 KP_Divide:98; do
+	do_input key "${k%%:*}"
+	saw "${k%%:*}" K "^key ${k#*:} up"
+done
 clear_log K
 do_input key alt+space
 do_input key Escape
