@@ -20,6 +20,14 @@
  * Usage: vinput WIDTH HEIGHT [LAYOUTS]: the size of the headless output, and the XKB
  * layouts of its keymap, default "us" (e.g. "us,ru" for a second group). Key names
  * stand for keys where the us layout has them, whatever the group.
+ *
+ * With wlroots' virtual pointer and the virtual keyboard, as mwc and sway offer them,
+ * vinput sends its own keymap and modifiers. KWin has neither, but KDE's fake input:
+ * there keys go through KWin's own keymap, which must have the LAYOUTS (vinput checks;
+ * KWIN_XKB_DEFAULT_KEYMAP=1 and XKB_DEFAULT_LAYOUT give them to KWin). Caps is a key
+ * there, pressed when KWin's keystate says the lock is not as asked; "group" asks KWin
+ * over D-Bus (dbus-send). A wheel step arrives as a plain axis, without a source or a
+ * discrete step, a scroll without the finger source.
  */
 #define _GNU_SOURCE
 #include <linux/input-event-codes.h>
@@ -28,10 +36,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 #include <wayland-client.h>
 #include <xkbcommon/xkbcommon.h>
+#include "fake-input-client.h"
+#include "keystate-client.h"
 #include "virtual-keyboard-unstable-v1-client.h"
 #include "wlr-virtual-pointer-unstable-v1-client.h"
 
@@ -47,6 +58,10 @@ static struct zwp_virtual_keyboard_manager_v1 *kb_manager;
 static struct zwlr_virtual_pointer_manager_v1 *ptr_manager;
 static struct zwp_virtual_keyboard_v1 *keyboard;
 static struct zwlr_virtual_pointer_v1 *pointer;
+static struct org_kde_kwin_fake_input *fake; /* KWin's, set if vinput uses it */
+static uint32_t fake_name;
+static struct org_kde_kwin_keystate *keystate;
+static bool caps_locked; /* as KWin's keystate last told */
 static uint32_t held_mods;
 static int width, height;
 
@@ -93,11 +108,31 @@ static uint32_t now_msec(void)
 	return ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
+static uint32_t seat_caps;
+
+static void seat_capabilities(void *data, struct wl_seat *s, uint32_t caps)
+{
+	seat_caps = caps;
+}
+
+static void seat_name(void *data, struct wl_seat *s, const char *name)
+{
+}
+
+static const struct wl_seat_listener seat_listener = {
+	.capabilities = seat_capabilities,
+	.name = seat_name,
+};
+
 static void registry_global(void *data, struct wl_registry *registry,
 	uint32_t name, const char *interface, uint32_t version)
 {
 	if (strcmp(interface, wl_seat_interface.name) == 0)
-		seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
+	{
+		seat = wl_registry_bind(registry, name, &wl_seat_interface,
+			version < 3 ? version : 3);
+		wl_seat_add_listener(seat, &seat_listener, NULL);
+	}
 	else if (strcmp(interface,
 			zwp_virtual_keyboard_manager_v1_interface.name) == 0)
 		kb_manager = wl_registry_bind(registry, name,
@@ -106,6 +141,11 @@ static void registry_global(void *data, struct wl_registry *registry,
 			zwlr_virtual_pointer_manager_v1_interface.name) == 0)
 		ptr_manager = wl_registry_bind(registry, name,
 			&zwlr_virtual_pointer_manager_v1_interface, 1);
+	else if (strcmp(interface, org_kde_kwin_fake_input_interface.name) == 0 &&
+			version >= 4) /* keyboard_key */
+		fake_name = name;
+	else if (strcmp(interface, org_kde_kwin_keystate_interface.name) == 0)
+		keystate = wl_registry_bind(registry, name, &org_kde_kwin_keystate_interface, 1);
 }
 
 static void registry_global_remove(void *data, struct wl_registry *registry,
@@ -120,10 +160,8 @@ static const struct wl_registry_listener registry_listener = {
 
 static const char *layouts = "us";
 
-/* A virtual keyboard must upload its keymap before the first key. */
-static void send_keymap(void)
+static struct xkb_keymap *compile_layouts(struct xkb_context *ctx)
 {
-	struct xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
 	struct xkb_rule_names names = { .layout = layouts };
 	struct xkb_keymap *map = xkb_keymap_new_from_names(ctx, &names,
 		XKB_KEYMAP_COMPILE_NO_FLAGS);
@@ -131,6 +169,95 @@ static void send_keymap(void)
 		fprintf(stderr, "vinput: cannot compile the keymap\n");
 		exit(1);
 	}
+	return map;
+}
+
+static char *kwin_keymap;
+
+static void kb_keymap(void *data, struct wl_keyboard *k, uint32_t format, int32_t fd,
+	uint32_t size)
+{
+	if (format == WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1) {
+		char *map = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+		if (map != MAP_FAILED) {
+			kwin_keymap = strndup(map, size);
+			munmap(map, size);
+		}
+	}
+	close(fd);
+}
+
+static void kb_enter(void *data, struct wl_keyboard *k, uint32_t serial,
+	struct wl_surface *surface, struct wl_array *keys)
+{
+}
+
+static void kb_leave(void *data, struct wl_keyboard *k, uint32_t serial,
+	struct wl_surface *surface)
+{
+}
+
+static void kb_key(void *data, struct wl_keyboard *k, uint32_t serial, uint32_t time,
+	uint32_t key, uint32_t state)
+{
+}
+
+static void kb_modifiers(void *data, struct wl_keyboard *k, uint32_t serial,
+	uint32_t depressed, uint32_t latched, uint32_t locked, uint32_t group)
+{
+}
+
+static void kb_repeat_info(void *data, struct wl_keyboard *k, int32_t rate, int32_t delay)
+{
+}
+
+static const struct wl_keyboard_listener kb_listener = {
+	.keymap = kb_keymap, .enter = kb_enter, .leave = kb_leave, .key = kb_key,
+	.modifiers = kb_modifiers, .repeat_info = kb_repeat_info,
+};
+
+/* KWin's keymap, as every client gets it, must have the LAYOUTS, in their order. */
+static void check_kwin_keymap(void)
+{
+	if (!(seat_caps & WL_SEAT_CAPABILITY_KEYBOARD) || wl_seat_get_version(seat) < 3) {
+		fprintf(stderr, "vinput: KWin's seat has no keyboard\n");
+		exit(1);
+	}
+	struct wl_keyboard *kb = wl_seat_get_keyboard(seat);
+	wl_keyboard_add_listener(kb, &kb_listener, NULL);
+	wl_display_roundtrip(display);
+	wl_keyboard_release(kb);
+	struct xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	struct xkb_keymap *theirs = kwin_keymap ? xkb_keymap_new_from_string(ctx,
+		kwin_keymap, XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS) : NULL;
+	if (!theirs) {
+		fprintf(stderr, "vinput: no keymap from KWin\n");
+		exit(1);
+	}
+	struct xkb_keymap *ours = compile_layouts(ctx);
+	xkb_layout_index_t n = xkb_keymap_num_layouts(ours);
+	bool same = xkb_keymap_num_layouts(theirs) == n;
+	for (xkb_layout_index_t i = 0; same && i < n; i++) {
+		const char *a = xkb_keymap_layout_get_name(ours, i);
+		const char *b = xkb_keymap_layout_get_name(theirs, i);
+		same = a && b && strcmp(a, b) == 0;
+	}
+	if (!same) {
+		fprintf(stderr, "vinput: KWin's keymap has other layouts than %s, "
+			"see KWIN_XKB_DEFAULT_KEYMAP and XKB_DEFAULT_LAYOUT\n", layouts);
+		exit(1);
+	}
+	xkb_keymap_unref(theirs);
+	xkb_keymap_unref(ours);
+	xkb_context_unref(ctx);
+	free(kwin_keymap);
+}
+
+/* A virtual keyboard must upload its keymap before the first key. */
+static void send_keymap(void)
+{
+	struct xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	struct xkb_keymap *map = compile_layouts(ctx);
 	char *text = xkb_keymap_get_as_string(map, XKB_KEYMAP_FORMAT_TEXT_V1);
 	size_t size = strlen(text) + 1;
 	int fd = memfd_create("vinput-keymap", MFD_CLOEXEC);
@@ -148,9 +275,12 @@ static void send_keymap(void)
 
 static void send_key(uint32_t code, bool pressed)
 {
-	zwp_virtual_keyboard_v1_key(keyboard, now_msec(), code,
-		pressed ? WL_KEYBOARD_KEY_STATE_PRESSED :
-		WL_KEYBOARD_KEY_STATE_RELEASED);
+	uint32_t state = pressed ? WL_KEYBOARD_KEY_STATE_PRESSED :
+		WL_KEYBOARD_KEY_STATE_RELEASED;
+	if (fake)
+		org_kde_kwin_fake_input_keyboard_key(fake, code, state);
+	else
+		zwp_virtual_keyboard_v1_key(keyboard, now_msec(), code, state);
 }
 
 /* The compositor doesn't track modifiers of a virtual keyboard itself. */
@@ -163,7 +293,10 @@ static void set_mod(int idx, bool pressed)
 	else
 		held_mods &= ~mods[idx].mask;
 	send_key(mods[idx].code, pressed);
-	zwp_virtual_keyboard_v1_modifiers(keyboard, held_mods, 0, locked_mods, locked_group);
+	/* KWin's keymap makes the modifiers of the key itself. */
+	if (!fake)
+		zwp_virtual_keyboard_v1_modifiers(keyboard, held_mods, 0, locked_mods,
+			locked_group);
 }
 
 static int find_mod(const char *name)
@@ -214,6 +347,17 @@ static const char *do_key(char *combo)
 	return NULL;
 }
 
+/* KWin ends each fake input request with a frame of its own. */
+static void send_button(uint32_t button, uint32_t state)
+{
+	if (fake) {
+		org_kde_kwin_fake_input_button(fake, button, state);
+		return;
+	}
+	zwlr_virtual_pointer_v1_button(pointer, now_msec(), button, state);
+	zwlr_virtual_pointer_v1_frame(pointer);
+}
+
 static const char *do_button(const char *name, bool press, bool release)
 {
 	uint32_t button;
@@ -233,16 +377,10 @@ static const char *do_button(const char *name, bool press, bool release)
 		button = BTN_BACK;
 	else
 		return "unknown button";
-	if (press) {
-		zwlr_virtual_pointer_v1_button(pointer, now_msec(), button,
-			WL_POINTER_BUTTON_STATE_PRESSED);
-		zwlr_virtual_pointer_v1_frame(pointer);
-	}
-	if (release) {
-		zwlr_virtual_pointer_v1_button(pointer, now_msec(), button,
-			WL_POINTER_BUTTON_STATE_RELEASED);
-		zwlr_virtual_pointer_v1_frame(pointer);
-	}
+	if (press)
+		send_button(button, WL_POINTER_BUTTON_STATE_PRESSED);
+	if (release)
+		send_button(button, WL_POINTER_BUTTON_STATE_RELEASED);
 	return NULL;
 }
 
@@ -256,10 +394,79 @@ static void move_to(int x, int y)
 	pointer_x = x;
 	pointer_y = y;
 	/* Aim at the pixel centre: an exact X/width lands just below X after the
-	 * compositor's floating-point mapping. */
+	 * compositor's floating-point mapping. KWin takes the position itself, in the
+	 * layout, where vinput's output is the only one. */
+	if (fake) {
+		org_kde_kwin_fake_input_pointer_motion_absolute(fake,
+			wl_fixed_from_double(x + 0.5), wl_fixed_from_double(y + 0.5));
+		return;
+	}
 	zwlr_virtual_pointer_v1_motion_absolute(pointer, now_msec(), 2 * x + 1, 2 * y + 1,
 		2 * width, 2 * height);
 	zwlr_virtual_pointer_v1_frame(pointer);
+}
+
+static void keystate_changed(void *data, struct org_kde_kwin_keystate *k, uint32_t key,
+	uint32_t state)
+{
+	if (key == ORG_KDE_KWIN_KEYSTATE_KEY_CAPSLOCK)
+		caps_locked = state == ORG_KDE_KWIN_KEYSTATE_STATE_LOCKED;
+}
+
+static const struct org_kde_kwin_keystate_listener keystate_listener = {
+	.stateChanged = keystate_changed,
+};
+
+static void fetch_caps(void)
+{
+	org_kde_kwin_keystate_fetchStates(keystate);
+	wl_display_roundtrip(display);
+}
+
+/* Under KWin the lock is KWin's, toggled by the key. */
+static const char *kwin_caps(bool on)
+{
+	fetch_caps();
+	if (caps_locked != on) {
+		send_key(KEY_CAPSLOCK, true);
+		send_key(KEY_CAPSLOCK, false);
+		fetch_caps();
+	}
+	return caps_locked == on ? NULL : "KWin's Caps lock didn't change";
+}
+
+/* The layout of KWin's keymap: setLayout answers once it is in effect. */
+static const char *kwin_layout(long n)
+{
+	char arg[32];
+	snprintf(arg, sizeof(arg), "uint32:%ld", n);
+	int out[2];
+	if (pipe(out) != 0)
+		return "no pipe for dbus-send";
+	pid_t pid = fork();
+	if (pid == 0) {
+		dup2(out[1], STDOUT_FILENO);
+		close(out[0]);
+		close(out[1]);
+		execlp("dbus-send", "dbus-send", "--session", "--print-reply",
+			"--dest=org.kde.keyboard", "/Layouts",
+			"org.kde.KeyboardLayouts.setLayout", arg, (char *)NULL);
+		_exit(127);
+	}
+	close(out[1]);
+	char reply[256] = "";
+	size_t got = 0;
+	ssize_t r;
+	while (pid > 0 && got < sizeof(reply) - 1 &&
+			(r = read(out[0], reply + got, sizeof(reply) - 1 - got)) > 0)
+		got += r;
+	reply[got] = '\0';
+	close(out[0]);
+	int status;
+	if (pid < 0 || waitpid(pid, &status, 0) != pid || !WIFEXITED(status) ||
+			WEXITSTATUS(status) != 0)
+		return "dbus-send to KWin failed";
+	return strstr(reply, "boolean true") ? NULL : "KWin has no such group";
 }
 
 static const char *run_command(char *line)
@@ -305,7 +512,12 @@ static const char *run_command(char *line)
 		send_key(code, cmd[0] == 'p');
 		return NULL;
 	}
-	if (strcmp(cmd, "wheel") == 0 && a) {
+	if (strcmp(cmd, "wheel") == 0 && fake) {
+		org_kde_kwin_fake_input_axis(fake, WL_POINTER_AXIS_VERTICAL_SCROLL,
+			wl_fixed_from_int(15 * atoi(a)));
+		return NULL;
+	}
+	if (strcmp(cmd, "wheel") == 0) {
 		zwlr_virtual_pointer_v1_axis_source(pointer, WL_POINTER_AXIS_SOURCE_WHEEL);
 		zwlr_virtual_pointer_v1_axis_discrete(pointer, now_msec(),
 			WL_POINTER_AXIS_VERTICAL_SCROLL, wl_fixed_from_int(15 * atoi(a)), atoi(a));
@@ -317,6 +529,15 @@ static const char *run_command(char *line)
 		uint32_t t = now_msec();
 		if (!dx && !dy)
 			return "scroll needs an axis not 0";
+		if (fake) {
+			if (dy)
+				org_kde_kwin_fake_input_axis(fake,
+					WL_POINTER_AXIS_VERTICAL_SCROLL, wl_fixed_from_int(dy));
+			if (dx)
+				org_kde_kwin_fake_input_axis(fake,
+					WL_POINTER_AXIS_HORIZONTAL_SCROLL, wl_fixed_from_int(dx));
+			return NULL;
+		}
 		zwlr_virtual_pointer_v1_axis_source(pointer, WL_POINTER_AXIS_SOURCE_FINGER);
 		if (dy)
 			zwlr_virtual_pointer_v1_axis(pointer, t, WL_POINTER_AXIS_VERTICAL_SCROLL,
@@ -327,6 +548,8 @@ static const char *run_command(char *line)
 		zwlr_virtual_pointer_v1_frame(pointer);
 		return NULL;
 	}
+	if (strcmp(cmd, "caps") == 0 && fake)
+		return kwin_caps(strcmp(a, "on") == 0);
 	if (strcmp(cmd, "caps") == 0) {
 		locked_mods = strcmp(a, "on") == 0 ? 2 : 0; /* Lock is the second modifier */
 		zwp_virtual_keyboard_v1_modifiers(keyboard, held_mods, 0, locked_mods,
@@ -338,6 +561,8 @@ static const char *run_command(char *line)
 		long n = strtol(a, &end, 10);
 		if (*end || n < 0 || n > 3)
 			return "group needs 0 to 3";
+		if (fake)
+			return kwin_layout(n);
 		locked_group = n;
 		zwp_virtual_keyboard_v1_modifiers(keyboard, held_mods, 0, locked_mods,
 			locked_group);
@@ -372,17 +597,26 @@ int main(int argc, char *argv[])
 	struct wl_registry *registry = wl_display_get_registry(display);
 	wl_registry_add_listener(registry, &registry_listener, NULL);
 	wl_display_roundtrip(display);
-	if (!seat || !kb_manager || !ptr_manager) {
+	if (seat && kb_manager && ptr_manager) {
+		keyboard = zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(
+			kb_manager, seat);
+		pointer = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
+			ptr_manager, seat);
+		send_keymap();
+		wl_display_roundtrip(display);
+	} else if (seat && fake_name && keystate) {
+		org_kde_kwin_keystate_add_listener(keystate, &keystate_listener, NULL);
+		fake = wl_registry_bind(registry, fake_name,
+			&org_kde_kwin_fake_input_interface, 4);
+		org_kde_kwin_fake_input_authenticate(fake, "vinput", "tests");
+		/* The device gives the seat its keyboard. */
+		wl_display_roundtrip(display);
+		check_kwin_keymap();
+	} else {
 		fprintf(stderr, "vinput: virtual input protocols are missing, "
 			"is MWC_TEST_STATE set?\n");
 		return 1;
 	}
-	keyboard = zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(
-		kb_manager, seat);
-	pointer = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
-		ptr_manager, seat);
-	send_keymap();
-	wl_display_roundtrip(display);
 
 	char line[256];
 	setvbuf(stdout, NULL, _IOLBF, 0);

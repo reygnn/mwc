@@ -293,7 +293,7 @@ smoke: mwc
 	tests/smoke.sh
 
 # Simulated mouse and keyboard for the input test.
-VINPUT_PROTOS = wlr-virtual-pointer-unstable-v1 virtual-keyboard-unstable-v1
+VINPUT_PROTOS = wlr-virtual-pointer-unstable-v1 virtual-keyboard-unstable-v1 fake-input keystate
 VINPUT_HEADERS = $(VINPUT_PROTOS:%=build/%-client.h)
 VINPUT_CODE = $(VINPUT_PROTOS:%=build/%-code.c)
 VINPUT_PKGS = wayland-client xkbcommon
@@ -544,6 +544,10 @@ walk: mwc build/vinput build/xdgc build/workspacec
 build-test: mwc
 	tests/build.sh
 
+# Not in make test: it needs KWin, as in tests/Containerfile.kwin.
+kwin-test: build/vinput build/badclient
+	dbus-run-session -- tests/kwin.sh
+
 test: unit schemes-test smoke input-test wallpaper-test config-test layer-test window-test \
 	move-test snap-test outputs-test tile-test crash-test nomem-test pointer-test state-test misc-test session-test tabs-test fifo-test rdp-test desktop-test iconbox-test dock-test \
 	matrix-test build-test
@@ -554,4 +558,4 @@ clean:
 .SECONDARY: $(VINPUT_CODE) $(LAYERC_GEN) $(XDGC_GEN) $(POWERC_GEN) $(OUTPUTC_GEN) \
 	$(CAPTUREC_GEN) $(FIFOC_GEN) $(IDLEC_GEN) build/ext-workspace-v1-client.h \
 	build/ext-workspace-v1-code.c
-.PHONY: matrix-test walk unit schemes schemes-test build-test lint analyze valgrind check fuzz fuzz-replay dock-test iconbox-test desktop-test rdp-test fifo-test tabs-test all install uninstall smoke input-test wallpaper-test config-test layer-test window-test move-test snap-test outputs-test tile-test crash-test nomem-test pointer-test state-test misc-test session-test test clean
+.PHONY: matrix-test kwin-test walk unit schemes schemes-test build-test lint analyze valgrind check fuzz fuzz-replay dock-test iconbox-test desktop-test rdp-test fifo-test tabs-test all install uninstall smoke input-test wallpaper-test config-test layer-test window-test move-test snap-test outputs-test tile-test crash-test nomem-test pointer-test state-test misc-test session-test test clean

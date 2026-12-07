@@ -485,6 +485,10 @@ same operations in a random order, `WALK_STEPS` of them from `WALK_SEED`; `make 
 takes a short walk too. None of this tests real input hardware, DRM/KMS or VT switching; use a VM or
 a free TTY for those.
 
+`make kwin-test` checks `tests/vinput.c` under KWin, which has no wlroots virtual input
+but KDE's fake input, so that other projects can run their tests under KWin with it.
+It is not part of `make test`; `tests/Containerfile.kwin` has what it needs.
+
 `make check` runs the same tests against a build with AddressSanitizer and
 UndefinedBehaviorSanitizer, `build/mwc-asan`, beside the normal one, where warnings
 are errors. A finding aborts

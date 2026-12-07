@@ -22,7 +22,8 @@
  *   badclient move-press [APP]  a press asks for xdg_toplevel.move
  *   badclient move-late [APP]   a release asks for it with the press's serial, too late
  *
- * Scrolling logs "axis A" and a stop "stop-axis A", A the wl_pointer axis.
+ * Scrolling logs "axis A" and a stop "stop-axis A", A the wl_pointer axis. The
+ * modifiers log "mods DEPRESSED LATCHED LOCKED GROUP".
  *
  * On SIGUSR1 it does a roundtrip and says "synced N": everything mwc sent before then
  * is in the log by now, so a test can tell that something did not come.
@@ -443,6 +444,7 @@ static void kb_key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t t, 
 static void kb_modifiers(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t dep,
 	uint32_t lat, uint32_t lock, uint32_t group)
 {
+	printf("mods %u %u %u %u\n", dep, lat, lock, group);
 }
 
 static void kb_repeat_info(void *d, struct wl_keyboard *k, int32_t rate, int32_t delay)
