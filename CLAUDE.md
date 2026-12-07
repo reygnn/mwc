@@ -21,6 +21,7 @@ test tools. `distrobox enter mwc-dev -- bash -lc 'cd ~/data/C-Projects/mwc && ..
 | `make fuzz` | libFuzzer on the mwmrc parser, `FUZZ_TIME` seconds |
 | `make schemes` | `docs/irix-schemes.html` from `docs/mwmrc.irix-schemes`; `schemes-test` in `make test` fails while it is out of date |
 | `make walk` | random operations with invariants after each, `WALK_STEPS`, `WALK_SEED`; `make check` takes 150 |
+| `make kwin-test` | `tests/vinput.c` under KWin (fake input), in `tests/Containerfile.kwin`'s image; not in `make test` or CI |
 
 CI (`.github/workflows/ci.yml`) runs `make lint`, a `-Werror` build, `make analyze` and
 `make check` in `tests/Containerfile`'s image (Arch, wlroots 0.20), and `make check` in
