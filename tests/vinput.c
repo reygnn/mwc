@@ -30,7 +30,8 @@
  * discrete step, a scroll without the finger source.
  *
  * Mutter has none of these: vinput goes through its RemoteDesktop session and libei
- * (vinput-mutter.c), with its own keymap again. There "ok" waits for each event, so the
+ * (vinput-mutter.c), with its own keymap again. There "ok" means Mutter's main thread
+ * has taken each event; an event Mutter drops gives an error after 5 seconds. So the
  * steps of a glide and the clicks of a dclick arrive one by one. A scroll comes from a
  * wheel there, without a stop: a client of wl_seat 8 or later gets DX DY as the axis
  * values, an older one a wheel step for every 10 they add up to.
