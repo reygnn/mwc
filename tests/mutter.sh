@@ -1,6 +1,7 @@
 #!/bin/bash
 # vinput under Mutter, through a RemoteDesktop session and libei instead of Wayland
 # protocols: what a client gets from each command, and that it has it by vinput's "ok".
+# Then xdgc without xdg-decoration, which Mutter lacks.
 # Needs mutter and a session bus (dbus-run-session), as in tests/Containerfile.mutter.
 # Output goes to build/mutter.log.
 LOG=build/mutter.log
@@ -9,7 +10,7 @@ MWC=$(command -v mutter) || { echo "FAIL: mutter not installed"; exit 1; }
 . "$(dirname "$0")/lib.sh"
 
 [ -n "${DBUS_SESSION_BUS_ADDRESS-}" ] || { echo "FAIL: no session bus"; exit 1; }
-for tool in build/vinput build/badclient; do
+for tool in build/vinput build/badclient build/xdgc; do
 	[ -x "$tool" ] || { echo "FAIL: $tool not built"; exit 1; }
 done
 
@@ -125,4 +126,28 @@ do_input scroll 30 0
 got "a horizontal scroll, as wheel steps to this client" '^axis 1'
 
 stop_vinput
+
+# Mutter offers no xdg-decoration: xdgc needs it unless asked to do without.
+xdgc() { # NAME, then options: xdgc's exit code, its output in NAME.log
+	local name=$1
+	shift
+	WAYLAND_DISPLAY=wayland-0 build/xdgc app="$name" "$@" >"$SMOKE_DIR/$name.log" 2>&1
+}
+xdgc needy && fail "xdgc ran without xdg-decoration"
+grep -q 'lacks a needed global' "$SMOKE_DIR/needy.log" || fail "xdgc: $(cat "$SMOKE_DIR/needy.log")"
+echo "ok: xdgc needs xdg-decoration by default"
+for opt in late_frame=xdg unframe_after=/nonexistent; do
+	xdgc late frame=optional "$opt" && fail "xdgc ran with $opt and no xdg-decoration"
+	grep -q 'offers no xdg-decoration' "$SMOKE_DIR/late.log" ||
+		fail "xdgc with $opt: $(cat "$SMOKE_DIR/late.log")"
+done
+echo "ok: what needs xdg-decoration still does with frame=optional"
+mkfifo "$SMOKE_DIR/plain.ctl"
+exec {plainfd}<>"$SMOKE_DIR/plain.ctl"
+xdgc plain frame=optional states=1 control="$SMOKE_DIR/plain.ctl" &
+wait_for "xdgc is configured" grep -q '^configure' "$SMOKE_DIR/plain.log"
+echo "title plain" >&"$plainfd"
+wait_for "xdgc takes a command" grep -q '^did 1' "$SMOKE_DIR/plain.log"
+echo "ok: with frame=optional xdgc runs without xdg-decoration"
+
 echo "PASS"

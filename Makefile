@@ -550,7 +550,7 @@ kwin-test: build/vinput build/badclient
 	dbus-run-session -- tests/kwin.sh
 
 # Not in make test either: it needs Mutter, as in tests/Containerfile.mutter.
-mutter-test: build/vinput build/badclient
+mutter-test: build/vinput build/badclient build/xdgc
 	dbus-run-session -- tests/mutter.sh
 
 test: unit schemes-test smoke input-test wallpaper-test config-test layer-test window-test \

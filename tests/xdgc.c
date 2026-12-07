@@ -13,6 +13,9 @@
  *                  the first buffer: as late as xdg-decoration allows
  *     late_frame=kde ask for one once mapped, with KDE's protocol, as GTK3 does
  *     early_frame=1  ask with KDE's protocol before the surface has a role
+ *     frame=optional  ask for a server-side frame only if the compositor offers
+ *                  xdg-decoration, as Mutter does not; else xdgc needs it, and
+ *                  late_frame=xdg and unframe_after need it still
  *     pre_late=max|full  ask for a state after the first configure, before the first buffer
  *     unparent=1     once running, the dialog stops belonging to the main window
  *     states=1     log the states and the size each configure carries
@@ -106,7 +109,7 @@ static const char *late_after;
 static int grow_w, grow_h, grow_ms = 1000;
 static bool log_states, client_side;
 static const char *late_frame, *pre_late;
-static bool early_frame, unparent;
+static bool early_frame, unparent, frame_optional;
 static struct org_kde_kwin_server_decoration_manager *kde_manager;
 static struct wp_viewporter *viewporter;
 static bool use_viewport, clear, opaque;
@@ -563,7 +566,7 @@ static struct window *open_window(const char *app, struct window *parent,
 		xdg_toplevel_set_min_size(win->toplevel, min_w, min_h);
 		xdg_toplevel_set_max_size(win->toplevel, max_w, max_h);
 	}
-	if (!client_side && !late_frame && !early_frame) {
+	if (!client_side && !late_frame && !early_frame && deco_manager) {
 		win->deco = zxdg_decoration_manager_v1_get_toplevel_decoration(deco_manager,
 			win->toplevel);
 		zxdg_toplevel_decoration_v1_set_mode(win->deco,
@@ -888,6 +891,13 @@ int main(int argc, char *argv[])
 			late_frame = v;
 		else if (!strcmp(argv[i], "csd"))
 			client_side = atoi(v);
+		else if (!strcmp(argv[i], "frame")) {
+			if (strcmp(v, "optional")) {
+				fprintf(stderr, "xdgc: frame= takes only optional\n");
+				return 2;
+			}
+			frame_optional = true;
+		}
 		else if (!strcmp(argv[i], "states"))
 			log_states = atoi(v);
 		else if (!strcmp(argv[i], "clear"))
@@ -967,8 +977,12 @@ int main(int argc, char *argv[])
 	struct wl_registry *registry = wl_display_get_registry(display);
 	wl_registry_add_listener(registry, &registry_listener, NULL);
 	wl_display_roundtrip(display);
-	if (!compositor || !shm || !wm_base || !deco_manager) {
+	if (!compositor || !shm || !wm_base || (!deco_manager && !frame_optional)) {
 		fprintf(stderr, "xdgc: the compositor lacks a needed global\n");
+		return 1;
+	}
+	if (!deco_manager && ((late_frame && !strcmp(late_frame, "xdg")) || unframe_after)) {
+		fprintf(stderr, "xdgc: the compositor offers no xdg-decoration\n");
 		return 1;
 	}
 	if (shape && !shape_manager) {
