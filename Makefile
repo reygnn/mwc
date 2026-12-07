@@ -296,7 +296,7 @@ smoke: mwc
 VINPUT_PROTOS = wlr-virtual-pointer-unstable-v1 virtual-keyboard-unstable-v1 fake-input keystate
 VINPUT_HEADERS = $(VINPUT_PROTOS:%=build/%-client.h)
 VINPUT_CODE = $(VINPUT_PROTOS:%=build/%-code.c)
-VINPUT_PKGS = wayland-client xkbcommon
+VINPUT_PKGS = wayland-client xkbcommon libei-1.0 libsystemd
 
 build/%-client.h: protocols/%.xml | build
 	$(WAYLAND_SCANNER) client-header $< $@
@@ -304,10 +304,11 @@ build/%-client.h: protocols/%.xml | build
 build/%-code.c: protocols/%.xml | build
 	$(WAYLAND_SCANNER) private-code $< $@
 
-build/vinput: tests/vinput.c $(VINPUT_HEADERS) $(VINPUT_CODE)
+build/vinput: tests/vinput.c tests/vinput-mutter.c tests/vinput-mutter.h $(VINPUT_HEADERS) \
+		$(VINPUT_CODE)
 	$(CC) -O2 -g -std=c11 -Wall -Wextra -Wno-unused-parameter -Ibuild \
 		$(shell $(PKG_CONFIG) --cflags $(VINPUT_PKGS)) \
-		-o $@ tests/vinput.c $(VINPUT_CODE) \
+		-o $@ tests/vinput.c tests/vinput-mutter.c $(VINPUT_CODE) \
 		$(shell $(PKG_CONFIG) --libs $(VINPUT_PKGS))
 
 input-test: mwc build/vinput
@@ -548,6 +549,10 @@ build-test: mwc
 kwin-test: build/vinput build/badclient
 	dbus-run-session -- tests/kwin.sh
 
+# Not in make test either: it needs Mutter, as in tests/Containerfile.mutter.
+mutter-test: build/vinput build/badclient
+	dbus-run-session -- tests/mutter.sh
+
 test: unit schemes-test smoke input-test wallpaper-test config-test layer-test window-test \
 	move-test snap-test outputs-test tile-test crash-test nomem-test pointer-test state-test misc-test session-test tabs-test fifo-test rdp-test desktop-test iconbox-test dock-test \
 	matrix-test build-test
@@ -558,4 +563,4 @@ clean:
 .SECONDARY: $(VINPUT_CODE) $(LAYERC_GEN) $(XDGC_GEN) $(POWERC_GEN) $(OUTPUTC_GEN) \
 	$(CAPTUREC_GEN) $(FIFOC_GEN) $(IDLEC_GEN) build/ext-workspace-v1-client.h \
 	build/ext-workspace-v1-code.c
-.PHONY: matrix-test kwin-test walk unit schemes schemes-test build-test lint analyze valgrind check fuzz fuzz-replay dock-test iconbox-test desktop-test rdp-test fifo-test tabs-test all install uninstall smoke input-test wallpaper-test config-test layer-test window-test move-test snap-test outputs-test tile-test crash-test nomem-test pointer-test state-test misc-test session-test test clean
+.PHONY: matrix-test kwin-test mutter-test walk unit schemes schemes-test build-test lint analyze valgrind check fuzz fuzz-replay dock-test iconbox-test desktop-test rdp-test fifo-test tabs-test all install uninstall smoke input-test wallpaper-test config-test layer-test window-test move-test snap-test outputs-test tile-test crash-test nomem-test pointer-test state-test misc-test session-test test clean

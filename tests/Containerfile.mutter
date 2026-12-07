@@ -1,0 +1,18 @@
+# vinput and the test clients under Mutter (mutter --headless): make mutter-test.
+#
+#   podman build -t mwc-mutter -f tests/Containerfile.mutter tests
+#   podman run --rm --network=none -v "$PWD:/src/mwc:ro" mwc-mutter \
+#       sh -c 'cp -r /src/mwc /tmp/mwc && cd /tmp/mwc && make clean && make mutter-test'
+#
+# mwc's build dependencies, as the Makefile asks for them, and Mutter with a session bus.
+FROM docker.io/library/archlinux:latest
+RUN pacman -Syu --noconfirm --needed \
+    base-devel pkgconf wlroots0.20 \
+    wayland wayland-protocols libxkbcommon pixman cairo pango libei \
+    mutter dbus xkeyboard-config ttf-dejavu procps-ng git \
+    && pacman -Scc --noconfirm
+RUN useradd -m tester
+USER tester
+ENV XDG_RUNTIME_DIR=/tmp/xdg
+RUN mkdir -m 700 /tmp/xdg
+WORKDIR /home/tester

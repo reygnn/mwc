@@ -28,6 +28,12 @@
  * there, pressed when KWin's keystate says the lock is not as asked; "group" asks KWin
  * over D-Bus (dbus-send). A wheel step arrives as a plain axis, without a source or a
  * discrete step, a scroll without the finger source.
+ *
+ * Mutter has none of these: vinput goes through its RemoteDesktop session and libei
+ * (vinput-mutter.c), with its own keymap again. There "ok" waits for each event, so the
+ * steps of a glide and the clicks of a dclick arrive one by one. A scroll comes from a
+ * wheel there, without a stop: a client of wl_seat 8 or later gets DX DY as the axis
+ * values, an older one a wheel step for every 10 they add up to.
  */
 #define _GNU_SOURCE
 #include <linux/input-event-codes.h>
@@ -43,6 +49,7 @@
 #include <xkbcommon/xkbcommon.h>
 #include "fake-input-client.h"
 #include "keystate-client.h"
+#include "vinput-mutter.h"
 #include "virtual-keyboard-unstable-v1-client.h"
 #include "wlr-virtual-pointer-unstable-v1-client.h"
 
@@ -62,6 +69,15 @@ static struct org_kde_kwin_fake_input *fake; /* KWin's, set if vinput uses it */
 static uint32_t fake_name;
 static struct org_kde_kwin_keystate *keystate;
 static bool caps_locked; /* as KWin's keystate last told */
+static bool mutter; /* through vinput-mutter.c */
+static const char *mutter_error; /* the first of the command */
+static unsigned layout_count; /* of the keymap vinput sends */
+
+static void mutter_did(const char *error)
+{
+	if (error && !mutter_error)
+		mutter_error = error;
+}
 static uint32_t held_mods;
 static int width, height;
 
@@ -266,11 +282,20 @@ static void check_kwin_keymap(void)
 }
 
 /* A virtual keyboard must upload its keymap before the first key. */
-static void send_keymap(void)
+static char *keymap_text(void)
 {
 	struct xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
 	struct xkb_keymap *map = compile_layouts(ctx);
 	char *text = xkb_keymap_get_as_string(map, XKB_KEYMAP_FORMAT_TEXT_V1);
+	layout_count = xkb_keymap_num_layouts(map);
+	xkb_keymap_unref(map);
+	xkb_context_unref(ctx);
+	return text;
+}
+
+static void send_keymap(void)
+{
+	char *text = keymap_text();
 	size_t size = strlen(text) + 1;
 	int fd = memfd_create("vinput-keymap", MFD_CLOEXEC);
 	if (fd < 0 || write(fd, text, size) != (ssize_t)size) {
@@ -281,15 +306,15 @@ static void send_keymap(void)
 		fd, size);
 	close(fd);
 	free(text);
-	xkb_keymap_unref(map);
-	xkb_context_unref(ctx);
 }
 
 static void send_key(uint32_t code, bool pressed)
 {
 	uint32_t state = pressed ? WL_KEYBOARD_KEY_STATE_PRESSED :
 		WL_KEYBOARD_KEY_STATE_RELEASED;
-	if (fake)
+	if (mutter)
+		mutter_did(mutter_key(code, pressed));
+	else if (fake)
 		org_kde_kwin_fake_input_keyboard_key(fake, code, state);
 	else
 		zwp_virtual_keyboard_v1_key(keyboard, now_msec(), code, state);
@@ -305,8 +330,8 @@ static void set_mod(int idx, bool pressed)
 	else
 		held_mods &= ~mods[idx].mask;
 	send_key(mods[idx].code, pressed);
-	/* KWin's keymap makes the modifiers of the key itself. */
-	if (!fake)
+	/* KWin's and Mutter's keymap state makes the modifiers of the key itself. */
+	if (!fake && !mutter)
 		zwp_virtual_keyboard_v1_modifiers(keyboard, held_mods, 0, locked_mods,
 			locked_group);
 }
@@ -362,6 +387,10 @@ static const char *do_key(char *combo)
 /* KWin ends each fake input request with a frame of its own. */
 static void send_button(uint32_t button, uint32_t state)
 {
+	if (mutter) {
+		mutter_did(mutter_button(button, state == WL_POINTER_BUTTON_STATE_PRESSED));
+		return;
+	}
 	if (fake) {
 		org_kde_kwin_fake_input_button(fake, button, state);
 		return;
@@ -408,6 +437,10 @@ static void move_to(int x, int y)
 	/* Aim at the pixel centre: an exact X/width lands just below X after the
 	 * compositor's floating-point mapping. KWin takes the position itself, in the
 	 * layout, where vinput's output is the only one. */
+	if (mutter) {
+		mutter_did(mutter_motion(x + 0.5, y + 0.5));
+		return;
+	}
 	if (fake) {
 		org_kde_kwin_fake_input_pointer_motion_absolute(fake,
 			wl_fixed_from_double(x + 0.5), wl_fixed_from_double(y + 0.5));
@@ -524,6 +557,8 @@ static const char *run_command(char *line)
 		send_key(code, cmd[0] == 'p');
 		return NULL;
 	}
+	if (strcmp(cmd, "wheel") == 0 && mutter)
+		return mutter_wheel(atoi(a));
 	if (strcmp(cmd, "wheel") == 0 && fake) {
 		org_kde_kwin_fake_input_axis(fake, WL_POINTER_AXIS_VERTICAL_SCROLL,
 			wl_fixed_from_int(15 * atoi(a)));
@@ -541,6 +576,8 @@ static const char *run_command(char *line)
 		uint32_t t = now_msec();
 		if (!dx && !dy)
 			return "scroll needs an axis not 0";
+		if (mutter)
+			return mutter_scroll(dx, dy);
 		if (fake) {
 			if (dy)
 				org_kde_kwin_fake_input_axis(fake,
@@ -560,6 +597,8 @@ static const char *run_command(char *line)
 		zwlr_virtual_pointer_v1_frame(pointer);
 		return NULL;
 	}
+	if (strcmp(cmd, "caps") == 0 && mutter)
+		return mutter_caps(strcmp(a, "on") == 0);
 	if (strcmp(cmd, "caps") == 0 && fake)
 		return kwin_caps(strcmp(a, "on") == 0);
 	if (strcmp(cmd, "caps") == 0) {
@@ -573,6 +612,9 @@ static const char *run_command(char *line)
 		long n = strtol(a, &end, 10);
 		if (*end || n < 0 || n > 3)
 			return "group needs 0 to 3";
+		if (mutter)
+			return (unsigned)n < layout_count ? mutter_group(n) :
+				"Mutter has no such group";
 		if (fake)
 			return kwin_layout(n);
 		locked_group = n;
@@ -624,6 +666,11 @@ int main(int argc, char *argv[])
 		/* The device gives the seat its keyboard. */
 		wl_display_roundtrip(display);
 		check_kwin_keymap();
+	} else if (mutter_offered()) {
+		mutter = true;
+		char *text = keymap_text();
+		mutter_start(text);
+		free(text);
 	} else {
 		fprintf(stderr, "vinput: virtual input protocols are missing, "
 			"is MWC_TEST_STATE set?\n");
@@ -633,7 +680,10 @@ int main(int argc, char *argv[])
 	char line[256];
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	while (fgets(line, sizeof(line), stdin)) {
+		mutter_error = NULL;
 		const char *error = run_command(line);
+		if (!error)
+			error = mutter_error;
 		if (wl_display_roundtrip(display) < 0) {
 			/* Normal after a key that quits the compositor. */
 			printf("gone\n");
