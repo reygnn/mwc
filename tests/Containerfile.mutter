@@ -8,7 +8,7 @@
 FROM docker.io/library/archlinux:latest
 RUN pacman -Syu --noconfirm --needed \
     base-devel pkgconf wlroots0.20 \
-    wayland wayland-protocols libxkbcommon pixman cairo pango libei \
+    wayland wayland-protocols libxkbcommon pixman cairo pango libei systemd-libs \
     mutter dbus xkeyboard-config ttf-dejavu procps-ng git \
     && pacman -Scc --noconfirm
 RUN useradd -m tester

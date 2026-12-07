@@ -9,7 +9,7 @@ FROM docker.io/library/archlinux:latest
 RUN pacman -Syu --noconfirm --needed \
     base-devel pkgconf wlroots0.20 \
     wayland wayland-protocols libxkbcommon pixman cairo pango \
-    kwin dbus xkeyboard-config ttf-dejavu procps-ng git \
+    libei systemd-libs kwin dbus xkeyboard-config ttf-dejavu procps-ng git \
     && pacman -Scc --noconfirm
 # kwin_wayland carries cap_sys_nice, which a rootless container cannot grant: exec
 # fails with EPERM. Without it KWin only runs at normal priority.

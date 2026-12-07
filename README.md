@@ -470,7 +470,8 @@ Podman and Distrobox:
     distrobox enter mwc-dev
     make test
 
-`tests/Containerfile` does the same in a plain Podman container.
+`tests/Containerfile` does the same in a plain Podman container. Beyond mwc's build
+dependencies the tests need libei and libsystemd, for `tests/vinput.c` under Mutter.
 
 `make test` runs every script in `tests/`, each also on its own as `make NAME-test`
 (`make smoke` for the first): smoke, input, wallpaper, config, layer, window, move,

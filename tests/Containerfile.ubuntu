@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     wayland-protocols libwayland-dev libxkbcommon-dev \
     libpixman-1-dev libcairo2-dev libpango1.0-dev \
     foot grim xkb-data fonts-dejavu-core adwaita-icon-theme procps valgrind \
-    clang libclang-rt-dev git \
+    clang libclang-rt-dev git libei-dev libsystemd-dev \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd -m tester
 USER tester

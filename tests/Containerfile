@@ -17,7 +17,7 @@ RUN pacman -Syu --noconfirm --needed \
     base-devel pkgconf wlroots0.20 \
     wayland wayland-protocols libxkbcommon pixman cairo pango \
     foot grim xkeyboard-config ttf-dejavu adwaita-icon-theme procps-ng valgrind \
-    clang compiler-rt git glibc-debug \
+    clang compiler-rt git glibc-debug libei systemd-libs \
     && pacman -Scc --noconfirm
 RUN useradd -m tester
 USER tester
