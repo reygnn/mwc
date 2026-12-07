@@ -80,6 +80,14 @@ bring that about, most easily on headless and nested monitors, the ones a VNC or
 server uses. Fixed on wlroots' master (commit 40640950), in no release yet. Hence
 `outputManagement` is off by default (CAVEATS.md).
 
+Mutter 51.2, both also on Mutter's main (commit fda760c), seen with `tests/vinput.c`
+through its RemoteDesktop session:
+
+* `SetKeymap` with a memfd that is not sealed crashes Mutter: the error of
+  `meta_sealed_fd_new_from_handle` goes unchecked. vinput seals its keymap.
+* A modifier pressed or let go on its own may reach a client only with the next key,
+  in 2 of 200 tries. `tests/mutter.sh` checks the modifiers at the next key.
+
 GTK4 and libadwaita programs (Nautilus, Ptyxis, GNOME Text Editor) always draw their own
 title bar and stay without a Motif frame: GTK 4 does not ask for server-side
 decorations. GNOME's choice, so there is nothing to report.
