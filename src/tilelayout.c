@@ -2,15 +2,17 @@
  * tilelayout.c - the tiling layout's arithmetic: the area it may use beside the
  * icons, the main window's cell and the stack's, rolling stack windows up when the
  * column is too short, and which window fits nowhere. From what tile.c tells it of
- * each window; it calls nothing. Tested in tests/unit.
+ * each window; it calls nothing. Its rules are in docs/RULES.md, tested in
+ * tests/unit.
  */
 #define _POSIX_C_SOURCE 200809L
 #include <stdlib.h>
 #include <wlr/util/log.h>
 #include "mwc.h"
 
-#define TILE_GAP MWC_GAP /* px around and between windows */
+#define TILE_GAP MWC_GAP /* px around and between windows: TILELAYOUT4 */
 
+/* TILELAYOUT1 */
 int tile_parse_pct(const char *name, const char *s)
 {
 	if (!s || !*s)
@@ -32,7 +34,7 @@ struct strip {
 	int left, right, top, bottom;
 };
 
-/* The edge the icons pile up from moves in past b. */
+/* The edge the icons pile up from moves in past b: TILELAYOUT2. */
 static void leave_free(struct strip *st, const struct config_placement *p,
 	struct wlr_box b)
 {
@@ -56,7 +58,7 @@ struct wlr_box tile_area(struct wlr_box a, const struct config_placement *p,
 	struct strip st = { a.x, a.x + a.width, a.y, a.y + a.height };
 	for (int i = 0; i < n; i++)
 		leave_free(&st, p, icons[i]);
-	/* Never less than the gaps and a pixel, however many icons. */
+	/* TILELAYOUT3: never less than the gaps and a pixel, however many icons. */
 	int min = 2 * TILE_GAP + 1;
 	a.x = st.left;
 	a.width = st.right - st.left > min ? st.right - st.left : min;
@@ -66,9 +68,9 @@ struct wlr_box tile_area(struct wlr_box a, const struct config_placement *p,
 }
 
 /* Lay out the stack windows w[0..k) in the column at x, width cw: shaded ones take
- * their title bar, the open ones share what is left. When that is too little for
- * them, open ones from the bottom up are shaded (the focused one last). Returns
- * false if the column still can't hold them. */
+ * their title bar, the open ones share what is left (TILELAYOUT7). When that is too
+ * little for them, open ones from the bottom up are shaded, the focused one last
+ * (TILELAYOUT8). Returns false if the column still can't hold them (TILELAYOUT11). */
 static bool layout_stack(struct tile_window *w, int k, struct wlr_box a, int x, int cw)
 {
 	for (;;) {
@@ -121,24 +123,27 @@ int tile_plan(struct tile_window *w, int n, struct wlr_box a, int main_pct,
 {
 	*overflow = false;
 	int top = a.y + TILE_GAP, h = a.height - 2 * TILE_GAP;
-	/* What the layout rolled up for lack of room in an earlier round gets another
-	 * chance, the room may be there now. One that has lost its title bar since has
-	 * nothing left to roll up to, nor a button to unroll it: it opens again. */
+	/* TILELAYOUT9: what the layout rolled up for lack of room in an earlier round
+	 * gets another chance, the room may be there now. One that has lost its title
+	 * bar since has nothing left to roll up to, nor a button to unroll it: it opens
+	 * again. */
 	for (int i = 0; i < n; i++) {
 		if (w[i].auto_shaded || (w[i].shaded && !w[i].can_shade)) {
 			w[i].shaded = false;
 			w[i].auto_shaded = false;
 		}
 	}
-	/* The main window is never shaded. */
+	/* The main window is never shaded (TILELAYOUT8, 9). */
 	w[0].shaded = false;
-	if (n == 1) {
+	if (n == 1) { /* TILELAYOUT5 */
 		w[0].cell = (struct wlr_box){ a.x + TILE_GAP, top, a.width - 2 * TILE_GAP, h };
 	} else {
+		/* TILELAYOUT6 */
 		int inner = a.width - 3 * TILE_GAP;
 		int mw = inner * main_pct / 100, sw = inner - mw;
-		/* Those that fit in no cell, before anything gets rolled up for them. A
-		 * window too tall for the whole column could never be unrolled. */
+		/* TILELAYOUT10: those that fit in no cell, before anything gets rolled up
+		 * for them. A window too tall for the whole column could never be
+		 * unrolled. */
 		if (w[0].min_w > mw || w[0].min_h > h)
 			return 0;
 		for (int i = 1; i < n; i++) {

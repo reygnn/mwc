@@ -39,6 +39,7 @@ static const struct wlr_box screen = { 0, 0, 1280, 720 };
 
 /* ---- tileMainWidth ------------------------------------------------------------ */
 
+/* TILELAYOUT1 */
 TEST(percentages)
 {
 	logged[0] = '\0';
@@ -66,6 +67,7 @@ static const struct config_placement top = { .horizontal = true };
 static const struct config_placement right = { .from_right = true };
 static const struct config_placement left = { 0 };
 
+/* TILELAYOUT2 */
 TEST(area_without_icons)
 {
 	CHECK(box_is(tile_area(screen, &bottom, NULL, 0), 0, 0, 1280, 720));
@@ -73,7 +75,8 @@ TEST(area_without_icons)
 	CHECK(box_is(tile_area(b, &right, NULL, 0), 100, 30, 800, 600));
 }
 
-/* Up to the innermost row or column of them, on the edge they pile up from. */
+/* TILELAYOUT2: up to the innermost row or column of them, on the edge they pile up
+ * from. */
 TEST(area_beside_icons)
 {
 	struct wlr_box icons[] = { { 8, 632, 80, 80 }, { 96, 548, 80, 80 } };
@@ -89,7 +92,7 @@ TEST(area_beside_icons)
 	CHECK(box_is(tile_area(screen, &top, &box, 1), 0, 100, 1280, 620));
 }
 
-/* However many icons there are, the gaps and a pixel are left. */
+/* TILELAYOUT3: however many icons there are, the gaps and a pixel are left. */
 TEST(area_never_empty)
 {
 	struct wlr_box all = { 0, -50, 1280, 1000 };
@@ -111,6 +114,7 @@ static int plan(struct tile_window *w, int n, struct wlr_box a, int pct, bool *o
 	return r;
 }
 
+/* TILELAYOUT4, 5 */
 TEST(one_window)
 {
 	struct tile_window w[1] = { win() };
@@ -122,7 +126,8 @@ TEST(one_window)
 	CHECK(box_is(w[0].cell, 1288, 38, 1264, 674));
 }
 
-/* The main window on the right, its share of the width less the three gaps. */
+/* TILELAYOUT4, 6: the main window on the right, its share of the width less the
+ * three gaps. */
 TEST(main_and_stack)
 {
 	struct tile_window w[2] = { win(), win() };
@@ -141,7 +146,8 @@ TEST(main_and_stack)
 	CHECK_INT(w[0].cell.width, 125);
 }
 
-/* The stack shares its column, the gaps between; the last one gets what rounding left. */
+/* TILELAYOUT7: the stack shares its column, the gaps between; the last one gets what
+ * rounding left. */
 TEST(stack_shares_the_column)
 {
 	struct tile_window w[3] = { win(), win(), win() };
@@ -162,7 +168,8 @@ TEST(stack_shares_the_column)
 
 /* ---- rolling up ------------------------------------------------------------------ */
 
-/* Four stack windows of at least 200 in 704 - 3 * 8: the bottom one rolls up. */
+/* TILELAYOUT8: four stack windows of at least 200 in 704 - 3 * 8: the bottom one
+ * rolls up. */
 TEST(roll_up_from_the_bottom)
 {
 	struct tile_window w[5] = { win(), win(), win(), win(), win() };
@@ -183,7 +190,8 @@ TEST(roll_up_from_the_bottom)
 	CHECK(!f[4].shaded && f[3].shaded);
 }
 
-/* Rolled up by the layout, it opens again when there is room; by the user, it stays. */
+/* TILELAYOUT9: rolled up by the layout, it opens again when there is room; by the
+ * user, it stays. */
 TEST(rolled_up_next_round)
 {
 	struct tile_window w[3] = { win(), win(), win() };
@@ -209,6 +217,7 @@ TEST(rolled_up_next_round)
 
 /* ---- no room ------------------------------------------------------------------ */
 
+/* TILELAYOUT10 */
 TEST(too_large_for_its_cell)
 {
 	struct tile_window w[3] = { win(), win(), win() };
@@ -231,6 +240,7 @@ TEST(too_large_for_its_cell)
 	CHECK_INT(plan(one, 1, screen, 55, NULL), -1);
 }
 
+/* TILELAYOUT11 */
 TEST(stack_overflows)
 {
 	/* Twenty stack windows in 704: rolled up, 20 * 37 + 19 * 8 = 892. */
@@ -255,6 +265,26 @@ TEST(stack_overflows)
 	CHECK(!overflow);
 }
 
+/* TILELAYOUT10: one too large for its cell floats before any becomes an icon. */
+TEST(misfit_before_overflow)
+{
+	struct tile_window w[21];
+	for (int i = 0; i < 21; i++)
+		w[i] = win();
+	bool overflow = true;
+	w[0].min_h = 705;
+	CHECK_INT(plan(w, 21, screen, 55, &overflow), 0);
+	CHECK(!overflow);
+	w[0] = win();
+	w[0].min_w = 691;
+	CHECK_INT(plan(w, 21, screen, 55, &overflow), 0);
+	CHECK(!overflow);
+	w[0] = win();
+	w[5].min_w = 567;
+	CHECK_INT(plan(w, 21, screen, 55, &overflow), 5);
+	CHECK(!overflow);
+}
+
 int main(void)
 {
 	wlr_log_init(WLR_ERROR, log_to_buffer);
@@ -269,5 +299,6 @@ int main(void)
 	RUN(rolled_up_next_round);
 	RUN(too_large_for_its_cell);
 	RUN(stack_overflows);
+	RUN(misfit_before_overflow);
 	return unit_done();
 }
