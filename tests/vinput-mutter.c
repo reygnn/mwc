@@ -170,7 +170,11 @@ static void append_u(sd_bus_message *m, const char *key, uint32_t value)
 	sd_bus_message_append(m, "{sv}", key, "u", value);
 }
 
-static void set_keymap(const char *keymap)
+/* Mutter's answer to SetKeymap while another session holds the lock. */
+#define LOCKED "Keymap locked by other owner"
+
+/* False if another session has locked its keymap. */
+static bool set_keymap(const char *keymap)
 {
 	size_t size = strlen(keymap) + 1;
 	/* Mutter takes only a sealed file. */
@@ -192,11 +196,29 @@ static void set_keymap(const char *keymap)
 		sd_bus_message_close_container(m);
 		r = sd_bus_call(bus, m, 0, &error, &reply);
 	}
-	if (r < 0)
+	bool locked = r < 0 && error.message && strcmp(error.message, LOCKED) == 0;
+	if (r < 0 && !locked)
 		die("Mutter took no keymap", r, &error);
+	sd_bus_error_free(&error);
 	close(fd);
 	sd_bus_message_unref(m);
 	sd_bus_message_unref(reply);
+	return !locked;
+}
+
+/* The keymap Mutter gave the libei keyboard, NUL-terminated. */
+static char *keyboard_keymap(void)
+{
+	struct ei_keymap *map = ei_device_keyboard_get_keymap(keyboard);
+	if (!map || ei_keymap_get_type(map) != EI_KEYMAP_TYPE_XKB)
+		return NULL;
+	size_t size = ei_keymap_get_size(map);
+	char *text = mmap(NULL, size, PROT_READ, MAP_PRIVATE, ei_keymap_get_fd(map), 0);
+	if (text == MAP_FAILED)
+		return NULL;
+	char *copy = strndup(text, size);
+	munmap(text, size);
+	return copy;
 }
 
 static void call_session(const char *method)
@@ -208,7 +230,7 @@ static void call_session(const char *method)
 		die(method, r, &error);
 }
 
-void mutter_start(const char *keymap)
+char *mutter_start(const char *keymap)
 {
 	sd_bus_error error = SD_BUS_ERROR_NULL;
 	sd_bus_message *reply = NULL;
@@ -224,7 +246,7 @@ void mutter_start(const char *keymap)
 	/* Mutter remakes the keyboard of a libei client for a new keymap: first the
 	 * keymap, then the connection. */
 	call_session("Start");
-	set_keymap(keymap);
+	bool own = set_keymap(keymap);
 	int fd = -1;
 	r = sd_bus_call_method(bus, RD_NAME, session, RD_SESSION, "ConnectToEIS", &error,
 		&reply, "a{sv}", 0);
@@ -246,6 +268,7 @@ void mutter_start(const char *keymap)
 			broken ? ": " : "", broken ? broken : "");
 		exit(1);
 	}
+	return own ? NULL : keyboard_keymap();
 }
 
 static uint32_t watch;

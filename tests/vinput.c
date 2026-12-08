@@ -30,7 +30,10 @@
  * discrete step, a scroll without the finger source.
  *
  * Mutter has none of these: vinput goes through its RemoteDesktop session and libei
- * (vinput-mutter.c), with its own keymap again. There "ok" means Mutter's main thread
+ * (vinput-mutter.c), with its own keymap again, locked for as long as it runs. A
+ * second vinput meanwhile takes that one and checks the LAYOUTS: Mutter's keymap is one
+ * for all sessions, and a new one would remake the first vinput's keyboard, losing the
+ * key in flight. There "ok" means Mutter's main thread
  * has taken each event; an event Mutter drops gives an error after 5 seconds. So the
  * steps of a glide and the clicks of a dclick arrive one by one. A scroll comes from a
  * wheel there, without a stop: a client of wl_seat 8 or later gets DX DY as the axis
@@ -245,22 +248,15 @@ static const struct wl_keyboard_listener kb_listener = {
 	.modifiers = kb_modifiers, .repeat_info = kb_repeat_info,
 };
 
-/* KWin's keymap, as every client gets it, must have the LAYOUTS, in their order. */
-static void check_kwin_keymap(void)
+/* The keymap vinput's keys go through when not its own must have the LAYOUTS, in
+ * their order. */
+static void check_layouts(const char *text, const char *whose, const char *hint)
 {
-	if (!(seat_caps & WL_SEAT_CAPABILITY_KEYBOARD) || wl_seat_get_version(seat) < 3) {
-		fprintf(stderr, "vinput: KWin's seat has no keyboard\n");
-		exit(1);
-	}
-	struct wl_keyboard *kb = wl_seat_get_keyboard(seat);
-	wl_keyboard_add_listener(kb, &kb_listener, NULL);
-	wl_display_roundtrip(display);
-	wl_keyboard_release(kb);
 	struct xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	struct xkb_keymap *theirs = kwin_keymap ? xkb_keymap_new_from_string(ctx,
-		kwin_keymap, XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS) : NULL;
+	struct xkb_keymap *theirs = text ? xkb_keymap_new_from_string(ctx, text,
+		XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS) : NULL;
 	if (!theirs) {
-		fprintf(stderr, "vinput: no keymap from KWin\n");
+		fprintf(stderr, "vinput: no keymap from %s\n", whose);
 		exit(1);
 	}
 	struct xkb_keymap *ours = compile_layouts(ctx);
@@ -272,13 +268,28 @@ static void check_kwin_keymap(void)
 		same = a && b && strcmp(a, b) == 0;
 	}
 	if (!same) {
-		fprintf(stderr, "vinput: KWin's keymap has other layouts than %s, "
-			"see KWIN_XKB_DEFAULT_KEYMAP and XKB_DEFAULT_LAYOUT\n", layouts);
+		fprintf(stderr, "vinput: %s keymap has other layouts than %s, %s\n", whose,
+			layouts, hint);
 		exit(1);
 	}
 	xkb_keymap_unref(theirs);
 	xkb_keymap_unref(ours);
 	xkb_context_unref(ctx);
+}
+
+/* KWin's keymap, as every client gets it. */
+static void check_kwin_keymap(void)
+{
+	if (!(seat_caps & WL_SEAT_CAPABILITY_KEYBOARD) || wl_seat_get_version(seat) < 3) {
+		fprintf(stderr, "vinput: KWin's seat has no keyboard\n");
+		exit(1);
+	}
+	struct wl_keyboard *kb = wl_seat_get_keyboard(seat);
+	wl_keyboard_add_listener(kb, &kb_listener, NULL);
+	wl_display_roundtrip(display);
+	wl_keyboard_release(kb);
+	check_layouts(kwin_keymap, "KWin's",
+		"see KWIN_XKB_DEFAULT_KEYMAP and XKB_DEFAULT_LAYOUT");
 	free(kwin_keymap);
 }
 
@@ -670,8 +681,12 @@ int main(int argc, char *argv[])
 	} else if (mutter_offered()) {
 		mutter = true;
 		char *text = keymap_text();
-		mutter_start(text);
+		char *locked = mutter_start(text);
 		free(text);
+		if (locked)
+			check_layouts(locked, "Mutter's locked",
+				"which another vinput set");
+		free(locked);
 	} else {
 		fprintf(stderr, "vinput: virtual input protocols are missing, "
 			"is MWC_TEST_STATE set?\n");

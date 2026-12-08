@@ -125,6 +125,47 @@ got "the wheel" '^axis 0'
 do_input scroll 30 0
 got "a horizontal scroll, as wheel steps to this client" '^axis 1'
 
+# A second vinput beside the first, as for a key held on a keyboard that then goes away:
+# it takes the first one's keymap, and neither loses a key.
+v2_start() { # layouts
+	rm -f "$SMOKE_DIR/v2.in" "$SMOKE_DIR/v2.out"
+	mkfifo "$SMOKE_DIR/v2.in" "$SMOKE_DIR/v2.out"
+	WAYLAND_DISPLAY=wayland-0 build/vinput 1000 700 "$1" \
+		<"$SMOKE_DIR/v2.in" >"$SMOKE_DIR/v2.out" 2>&1 &
+	V2_PID=$!
+	exec {v2in}>"$SMOKE_DIR/v2.in" {v2out}<"$SMOKE_DIR/v2.out"
+}
+v2_input() {
+	local a
+	echo "$*" >&"$v2in" || fail "the second vinput is gone (sending: $*)"
+	read -r a <&"$v2out" || fail "the second vinput is gone (sending: $*)"
+	[ "$a" = ok ] || fail "the second vinput said '$a' to: $*"
+}
+v2_stop() {
+	exec {v2in}>&- {v2out}<&-
+	wait "$V2_PID"
+}
+do_input key a
+v2_start us,ru
+v2_input key b
+got "a key from the second vinput" '^key 48 up'
+do_input key c
+got "a key from the first one after the second one started" '^key 46 up'
+do_input key shift+d
+got "and a combination" '^key 32 up'
+v2_input key shift+e
+got "a combination from the second one" '^key 18 up'
+v2_stop
+do_input key f
+got "a key from the first one after the second one went" '^key 33 up'
+v2_start us
+read -r -t "$TIMEOUT" a <&"$v2out" || a=
+[ "$a" = "vinput: Mutter's locked keymap has other layouts than us, which another vinput set" ] ||
+	fail "a second vinput with other layouts: '$a'"
+exec {v2in}>&- {v2out}<&-
+wait "$V2_PID" && fail "a second vinput with other layouts ran"
+echo "ok: a second vinput needs the layouts of the first"
+
 stop_vinput
 
 # Mutter offers no xdg-decoration: xdgc needs it unless asked to do without.

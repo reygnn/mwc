@@ -6,8 +6,9 @@
 
 /* Whether Mutter's RemoteDesktop is on the session bus. */
 bool mutter_offered(void);
-/* A session with this keymap, NUL-terminated XKB text; exits on failure. */
-void mutter_start(const char *keymap);
+/* A session with this keymap, NUL-terminated XKB text; exits on failure. NULL, or the
+ * keymap another session has locked, for the caller to check and free. */
+char *mutter_start(const char *keymap);
 /* Each returns NULL once Mutter has handled the event, or what went wrong. */
 const char *mutter_motion(double x, double y);
 const char *mutter_button(uint32_t button, bool pressed);
