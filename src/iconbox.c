@@ -96,9 +96,8 @@ static int max_icons(void)
 {
 	const char *v = config_get("iconBoxSize");
 	if (v && *v) {
-		char *end;
-		long n = strtol(v, &end, 10);
-		if (*end == '\0' && n >= 1 && n <= 1000)
+		long n;
+		if (number_setting(v, 1, 1000, &n))
 			return (int)n;
 		wlr_log(WLR_ERROR, "Mwm*iconBoxSize: expected a number of icons, not \"%s\"",
 			v);

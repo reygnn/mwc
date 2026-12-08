@@ -52,11 +52,14 @@ TEST(percentages)
 	CHECK(!*logged); /* unset says nothing */
 	static const char *const bad[] = {
 		"9", "91", "-60", "60%%", "60 %", "%", "abc", "60px", "99999999999999999999",
+		" 60", "+60", "60 ", "0x3c", "%60",
 	};
 	for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++) {
 		logged[0] = '\0';
 		CHECK_INT(tile_parse_pct("tileMainWidth", bad[i]), -1);
-		CHECK(strstr(logged, "ignoring tileMainWidth value") != NULL);
+		char quoted[64];
+		snprintf(quoted, sizeof(quoted), "ignoring tileMainWidth value \"%s\"", bad[i]);
+		CHECK(strstr(logged, quoted) != NULL);
 	}
 }
 

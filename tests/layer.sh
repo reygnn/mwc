@@ -385,12 +385,15 @@ reload_mwc
 wait_for "a reload with the key down turns repeating off" has_event rep "repeat 0 300"
 do_input lift a
 : >"$SMOKE_DIR/rep.events" # the defaults from the start must not count
-echo 'Mwm*keyboardRepeatRate: fast' >"$RC"
+# A sign is no part of a number (NUMBER2).
+printf 'Mwm*keyboardRepeatRate: fast\nMwm*keyboardRepeatDelay: +300\n' >"$RC"
 reload_mwc
 wait_for "a bad value: the defaults again" has_event rep "repeat 25 600"
 grep -q 'Mwm\*keyboardRepeatRate: expected 0 to 1000, not "fast"' "$LOG" ||
 	fail "the bad repeat rate is not reported"
-echo "ok: the bad repeat rate is reported"
+grep -q 'Mwm\*keyboardRepeatDelay: expected 1 to 10000, not "+300"' "$LOG" ||
+	fail "the signed repeat delay is not reported"
+echo "ok: the bad repeat rate and delay are reported"
 # A second layout group, for clients' shortcuts under a non-Latin layout: the group
 # vinput locks reaches the client.
 stop_vinput

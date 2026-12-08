@@ -311,7 +311,12 @@ for bad in 'allDesktops value maybe' 'allDesktops value kind of'; do
 	[ "$n" = 1 ] || fail "'$bad' was reported $n times"
 done
 echo "ok: bad values are reported once each"
-sed -i -e 's/iconBoxSize: 0/iconBoxSize: 3/' -e '/maybe\|kind of/d' "$RC"
+# A sign is no part of a number (NUMBER2).
+sed -i 's/iconBoxSize: 0/iconBoxSize: +3/' "$RC"
+reload_mwc
+check "a signed iconBoxSize is reported" \
+	"grep -q 'iconBoxSize: expected a number of icons, not \"+3\"' \"\$LOG\""
+sed -i -e 's/iconBoxSize: +3/iconBoxSize: 3/' -e '/maybe\|kind of/d' "$RC"
 reload_mwc
 check "back to three" "[ \"\$(box shown)\" = 1 ] && [ \"\$(box n)\" = 2 ]"
 

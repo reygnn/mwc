@@ -359,6 +359,11 @@ TEST(theme_border_widths)
 	CHECK_INT(theme.border, 7);
 	CHECK_INT(theme.thin_border, 5);
 	CHECK_INT(log_lines("expected 3 to 64"), 2);
+	/* NUMBER2: no sign, no "0x". */
+	theme_from("Mwm*resizeBorderWidth: +10\nMwm*frameBorderWidth: 0x10\n");
+	CHECK_INT(theme.border, 7);
+	CHECK_INT(theme.thin_border, 5);
+	CHECK_INT(log_lines("expected 3 to 64"), 2);
 }
 
 TEST(text)

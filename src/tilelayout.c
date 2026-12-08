@@ -17,12 +17,12 @@ int tile_parse_pct(const char *name, const char *s)
 {
 	if (!s || !*s)
 		return -1;
-	char *end;
-	long v = strtol(s, &end, 10);
-	if (*end == '%')
+	long v;
+	const char *end = number_whole(s, false, &v);
+	if (end && *end == '%')
 		end++;
-	if (end == s || *end || v < TILE_MAIN_MIN || v > TILE_MAIN_MAX) {
-		wlr_log(WLR_ERROR, "ignoring %s value %s, not a percentage from %d to %d",
+	if (!end || *end || v < TILE_MAIN_MIN || v > TILE_MAIN_MAX) {
+		wlr_log(WLR_ERROR, "ignoring %s value \"%s\", not a percentage from %d to %d",
 			name, s, TILE_MAIN_MIN, TILE_MAIN_MAX);
 		return -1;
 	}

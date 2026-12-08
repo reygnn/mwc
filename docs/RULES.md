@@ -1,7 +1,7 @@
 # Rules
 
-What the modules `tests/unit` checks promise. So far `tilelayout.c`; the others follow
-as work reaches them. What must hold for the window state at any moment is in
+What the modules `tests/unit` checks promise. So far `tilelayout.c` and `number.c`;
+the others follow as work reaches them. What must hold for the window state at any moment is in
 `tests/invariants.awk`, what clients see in the scripts of `tests/`, what an mwmrc
 resource means in README.md. A rule has a name (`TILELAYOUT3`) that a comment at the
 code and a test name.
@@ -40,9 +40,10 @@ none.
 `tilelayout_test.c`. `tile.c` hands it the windows, main window first, then the stack
 from the top, and acts on its answer.
 
-- **TILELAYOUT1.** `tileMainWidth` and `MWC_TILE_MAIN_WIDTH` are a whole number from
-  10 to 90, a `%` after it optional. Anything else is ignored, and the log says so
-  with the name and the value. Unset says nothing.
+- **TILELAYOUT1.** `tileMainWidth` and `MWC_TILE_MAIN_WIDTH` are a whole number
+  (NUMBER1) from 10 to 90, a `%` right after it optional. Anything else is ignored,
+  and the log says so with the name and the value in quotes, so that a blank shows.
+  Unset says nothing.
 - **TILELAYOUT2.** The layout's area is the output's without the strip along the edge
   the icons pile up from, out to the innermost icon or icon box. The other edges
   stay.
@@ -80,6 +81,33 @@ from the top, and acts on its answer.
   set: it becomes an icon.
 
 
+### 2.2 number: numbers mwc reads
+
+`number_whole()`, `number_decimal()` and `number_setting()` in `mwc.h`; `number.c`,
+`number_test.c`. One rule for every number of the mwmrc and of mwc's environment, as
+strict as the colours and geometries of `config.c` already are. The mwmrc hands over
+each value trimmed; the environment's is taken as it is, as `config_bool` does.
+
+- **NUMBER1.** A whole number is decimal digits, a `-` before them only where its
+  range goes below 0. Nothing else: no blank, no `+`, no `0x`.
+- **NUMBER2.** A value that is a number alone is all of it one whole number within its
+  range, else refused: `iconBoxSize`, `keyboardRepeatRate` and `keyboardRepeatDelay`,
+  `resizeBorderWidth` and `frameBorderWidth`. `-0` is refused where the range starts
+  at 0.
+- **NUMBER3.** A decimal is digits, then optionally a `.` and at least one digit: no
+  `.5`, no `1.`, no exponent, no `0x`. At most 31 characters, which no scale or rate
+  needs. mwc never calls `setlocale`, so the point is `.`.
+- **NUMBER4.** Within a longer value (`outputMode` `WxH@Hz`, `outputPosition` `X,Y`, a
+  `%` after `tileMainWidth`) a number ends at the first character not its own, and
+  the value's own rule says what may follow. Past `long`'s range a whole number is
+  `LONG_MIN` or `LONG_MAX`, outside every range.
+
+Not under these rules: `XCURSOR_SIZE`, libXcursor's variable, which it reads with
+`atoi` as mwc does; the `+x+y` of a geometry, where the sign is syntax and `config.c`
+checks the digits itself; `MWC_TOAST_MS`, for the tests only and ignored without a
+word.
+
+
 ## 3. What the tests check
 
 - **CHECK1. Names.** Every rule of section 2 is named in a comment of its module's
@@ -93,8 +121,4 @@ from the top, and acts on its answer.
 Where no rule says what is right (1.1): the question, what the code does today, and
 what else there is.
 
-- **TILELAYOUT1, blanks and a sign.** The mwmrc hands values over trimmed, the
-  environment does not: `MWC_TILE_MAIN_WIDTH=" 60"` and `"+60"` are taken, `"60 "` is
-  not. No test holds any of them. Should the environment's value be trimmed as the
-  mwmrc's, and a sign be refused? The answer is likely one for every number mwc reads
-  (`config.c`, `outputrc.c`, `iconbox.c`, `input.c`).
+None.

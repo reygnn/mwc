@@ -51,6 +51,17 @@ TEST(mode_malformed)
 	refused(bad, sizeof(bad) / sizeof(*bad));
 }
 
+/* NUMBER1, NUMBER3: nothing strtol and strtod take besides the digits. */
+TEST(mode_strict_numbers)
+{
+	static const char *const bad[] = {
+		"+1920x1080", " 1920x1080", "1920x 1080", "1920x+1080", "1920x1080@ 60",
+		"1920x1080@+60", "1920x1080@60.", "1920x1080@.5", "1920x1080@0x3c",
+		"1920x1080@6e1", "0x780x1080",
+	};
+	refused(bad, sizeof(bad) / sizeof(*bad));
+}
+
 /* Review 2026-11-18 #19: past the range of int sscanf's %d is undefined (glibc made
  * 5x1080 of the first); 100000x100000 is a 40 GB buffer; 1e10 Hz overflows the
  * conversion to mHz; NaN passed `hz <= 0`. */
@@ -112,6 +123,8 @@ TEST(scale_refused)
 	static const char *const bad[] = {
 		"", "0", "0.09", "10.01", "-1", "nan", "NaN", "inf", "1.5x", "x1.5", "1,5",
 		"1e309", " ",
+		/* NUMBER3 */
+		" 1.5", "+1.5", "1.", ".5", "0x2", "1e0", "1.5 ",
 	};
 	for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++) {
 		double s = -1;
@@ -167,6 +180,9 @@ TEST(position_refused)
 		"", "100", "100,", ",200", "100,200,300", "100;200", "100,200x",
 		"a,b", "1000001,0", "0,-1000001",
 		"99999999999999999999,0", "4294967396,0",
+		/* NUMBER1 */
+		"+100,200", "100,+200", " 100,200", "100, 200", "100 ,200", "100,200 ",
+		"- 100,0", "0x10,0",
 	};
 	for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++) {
 		int x = 7, y = 7;
@@ -241,6 +257,7 @@ int main(void)
 	RUN(mode_values);
 	RUN(mode_malformed);
 	RUN(mode_out_of_range);
+	RUN(mode_strict_numbers);
 	RUN(mode_from_the_list);
 	RUN(scale_values);
 	RUN(scale_refused);

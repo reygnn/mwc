@@ -948,9 +948,8 @@ static int repeat_setting(const char *resource, long min, long max, int def)
 {
 	const char *v = config_get(resource);
 	if (v && *v) {
-		char *end;
-		long n = strtol(v, &end, 10);
-		if (*end == '\0' && n >= min && n <= max)
+		long n;
+		if (number_setting(v, min, max, &n))
 			return (int)n;
 		wlr_log(WLR_ERROR, "Mwm*%s: expected %ld to %ld, not \"%s\"", resource, min,
 			max, v);

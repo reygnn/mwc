@@ -439,7 +439,7 @@ cell_is "a reload applies the new width and keeps tiling on" b $((2 * 8 + 754)) 
 echo 'Mwm*tileMainWidth: 95' >"$RC"
 kill -HUP "$pid"
 cell_is "out of range: the default" b "$MAIN_X" 8 "$MAIN_W" "$FULL_H"
-grep -q 'ignoring tileMainWidth value 95' "$LOG" || fail "the bad width is not reported"
+grep -q 'ignoring tileMainWidth value "95"' "$LOG" || fail "the bad width is not reported"
 echo "ok: the bad width is reported"
 
 # The filters, by class or instance and ignoring case, the later line winning.

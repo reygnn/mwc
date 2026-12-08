@@ -162,9 +162,8 @@ static int setting_width(const char *resource, int fallback)
 	const char *s = config_get(resource);
 	if (!s || !*s)
 		return fallback;
-	char *end;
-	long n = strtol(s, &end, 10);
-	if (*end || n < 3 || n > 64) {
+	long n;
+	if (!number_setting(s, 3, 64, &n)) {
 		wlr_log(WLR_ERROR, "ignoring Mwm*%s: %s, expected 3 to 64", resource, s);
 		return fallback;
 	}

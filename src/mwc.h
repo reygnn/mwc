@@ -867,6 +867,15 @@ void spawn_fini(void);
 /* For the tests: watchers waiting; started, how many there were. */
 int spawn_watching(int *started);
 
+/* ---- number.c ----------------------------------------------------------- */
+
+/* The digits at s, a '-' first if negative: past them, or NULL if there are none. */
+const char *number_whole(const char *s, bool negative, long *out);
+/* Digits, a '.' and digits optional: past them, or NULL. */
+const char *number_decimal(const char *s, double *out);
+/* All of s one whole number from min to max; '-' only if min < 0. */
+bool number_setting(const char *s, long min, long max, long *out);
+
 /* ---- tilelayout.c ------------------------------------------------------- */
 
 #define TILE_MAIN_MIN 10
