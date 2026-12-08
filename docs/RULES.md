@@ -57,10 +57,14 @@ from the top, and acts on its answer.
   width less three gaps times the share, rounded down; the stack column the rest.
 - **TILELAYOUT7.** The stack fills its column from the top in the order given, a gap
   between windows. One rolled up takes its title bar. The open ones share what is
-  left equally, rounded down, and the last of them takes what rounding left, so the
-  column ends a gap above the area's bottom.
-- **TILELAYOUT8.** While that share is less than the largest smallest height of the
-  open stack windows, one more rolls up: the lowest that has a title bar and is not
+  left equally; one whose smallest height is more than its share gets that height,
+  and the others share what then is left equally, until none of them needs more. The
+  share is rounded down, the last of those sharing takes what rounding left, so the
+  column ends a gap above the area's bottom. A stack that fits looks as with equal
+  shares; only a window that would otherwise roll up makes it unequal, since a
+  smaller window still shows its content and a rolled up one none.
+- **TILELAYOUT8.** While the smallest heights of the open stack windows add up to more
+  than that room, one more rolls up: the lowest that has a title bar and is not
   focused, else the focused one, since it is the one in use. The main window never
   rolls up.
 - **TILELAYOUT9.** What the layout rolled up opens again at the next round, and rolls
@@ -89,11 +93,6 @@ from the top, and acts on its answer.
 Where no rule says what is right (1.1): the question, what the code does today, and
 what else there is.
 
-- **TILELAYOUT8, the share.** The stack rolls up while the equal share is below the
-  largest smallest height among its open windows. A stack of windows with different
-  smallest heights might fit open with unequal shares. Today: equal shares, as dwm and
-  xmonad, which ignore the smallest sizes altogether. Equal shares, or shares by
-  smallest height?
 - **TILELAYOUT1, blanks and a sign.** The mwmrc hands values over trimmed, the
   environment does not: `MWC_TILE_MAIN_WIDTH=" 60"` and `"+60"` are taken, `"60 "` is
   not. No test holds any of them. Should the environment's value be trimmed as the

@@ -166,6 +166,41 @@ TEST(stack_shares_the_column)
 		704);
 }
 
+/* TILELAYOUT7: one whose smallest height is more than the equal share gets that height,
+ * the others share the rest; nothing rolls up while the smallest heights fit. */
+TEST(stack_shares_by_smallest_height)
+{
+	/* 704 - 2 * 8 = 688; 229 each is less than 400: 400, then 288 for two. */
+	struct tile_window w[4] = { win(), win(), win(), win() };
+	w[1].min_h = 400;
+	CHECK_INT(plan(w, 4, screen, 55, NULL), -1);
+	CHECK(!w[1].shaded && !w[2].shaded && !w[3].shaded);
+	CHECK(box_is(w[1].cell, 8, 8, 566, 400));
+	CHECK(box_is(w[2].cell, 8, 416, 566, 144));
+	CHECK(box_is(w[3].cell, 8, 568, 566, 144));
+	/* Wherever it stands, and the last of the others takes what rounding left. */
+	w[1] = win();
+	w[2].min_h = 401;
+	CHECK_INT(plan(w, 4, screen, 55, NULL), -1);
+	CHECK(box_is(w[1].cell, 8, 8, 566, 143));
+	CHECK(box_is(w[2].cell, 8, 159, 566, 401));
+	CHECK(box_is(w[3].cell, 8, 568, 566, 144));
+	/* Until the others get no less than theirs: 144 is less than 150, so 150 too. */
+	w[2] = win();
+	w[1].min_h = 400;
+	w[2].min_h = 150;
+	CHECK_INT(plan(w, 4, screen, 55, NULL), -1);
+	CHECK_INT(w[1].cell.height, 400);
+	CHECK_INT(w[2].cell.height, 150);
+	CHECK_INT(w[3].cell.height, 688 - 400 - 150);
+	CHECK(!w[3].shaded);
+	/* Exactly the room: still nothing rolls up. */
+	w[3].min_h = 688 - 400 - 150;
+	CHECK_INT(plan(w, 4, screen, 55, NULL), -1);
+	CHECK(!w[1].shaded && !w[2].shaded && !w[3].shaded);
+	CHECK_INT(w[3].cell.height, 138);
+}
+
 /* ---- rolling up ------------------------------------------------------------------ */
 
 /* TILELAYOUT8: four stack windows of at least 200 in 704 - 3 * 8: the bottom one
@@ -295,6 +330,7 @@ int main(void)
 	RUN(one_window);
 	RUN(main_and_stack);
 	RUN(stack_shares_the_column);
+	RUN(stack_shares_by_smallest_height);
 	RUN(roll_up_from_the_bottom);
 	RUN(rolled_up_next_round);
 	RUN(too_large_for_its_cell);

@@ -67,10 +67,37 @@ struct wlr_box tile_area(struct wlr_box a, const struct config_placement *p,
 	return a;
 }
 
+/* The equal share of room among the open windows w[0..k) that need no more: one
+ * whose smallest height is more gets that height (TILELAYOUT7). *fixed: what those
+ * take, *m: how many share. Fixing one leaves less for the rest, so the set only
+ * grows; with the smallest heights within room, at least one shares. */
+static int share_of(const struct tile_window *w, int k, int room, int *fixed, int *m)
+{
+	int share = 0, count = -1;
+	for (;;) {
+		int f = 0, rest = 0;
+		for (int i = 0; i < k; i++) {
+			if (w[i].shaded)
+				continue;
+			if (count >= 0 && w[i].min_h > share)
+				f += w[i].min_h;
+			else
+				rest++;
+		}
+		if (rest == count)
+			return share;
+		count = rest;
+		*fixed = f;
+		*m = rest;
+		share = rest ? (room - f) / rest : 0;
+	}
+}
+
 /* Lay out the stack windows w[0..k) in the column at x, width cw: shaded ones take
- * their title bar, the open ones share what is left (TILELAYOUT7). When that is too
- * little for them, open ones from the bottom up are shaded, the focused one last
- * (TILELAYOUT8). Returns false if the column still can't hold them (TILELAYOUT11). */
+ * their title bar, the open ones share what is left (TILELAYOUT7). When their
+ * smallest heights add up to more than that, open ones from the bottom up are shaded,
+ * the focused one last (TILELAYOUT8). Returns false if the column still can't hold
+ * them (TILELAYOUT11). */
 static bool layout_stack(struct tile_window *w, int k, struct wlr_box a, int x, int cw)
 {
 	for (;;) {
@@ -80,13 +107,11 @@ static bool layout_stack(struct tile_window *w, int k, struct wlr_box a, int x, 
 				shaded += w[i].shaded_h;
 			} else {
 				n_open++;
-				if (w[i].min_h > need)
-					need = w[i].min_h;
+				need += w[i].min_h;
 			}
 		}
 		int room = a.height - 2 * TILE_GAP - (k - 1) * TILE_GAP - shaded;
-		int each = n_open ? room / n_open : 0;
-		if (n_open && each < need) {
+		if (n_open && need > room) {
 			/* Shade one more, if any can be. */
 			struct tile_window *pick = NULL;
 			for (int i = k - 1; i >= 0 && !pick; i--) {
@@ -103,13 +128,17 @@ static bool layout_stack(struct tile_window *w, int k, struct wlr_box a, int x, 
 				continue;
 			}
 		}
-		if (room < 0 || (n_open && each < need))
+		if (room < 0 || (n_open && need > room))
 			return false;
-		int y = a.y + TILE_GAP, open_left = n_open;
+		int fixed = 0, m = 0;
+		int each = share_of(w, k, room, &fixed, &m);
+		int y = a.y + TILE_GAP, sharing_left = m;
 		for (int i = 0; i < k; i++) {
 			int h = w[i].shaded_h;
-			if (!w[i].shaded) /* the last open one gets the rest */
-				h = --open_left ? each : room - each * (n_open - 1);
+			if (!w[i].shaded && w[i].min_h > each)
+				h = w[i].min_h;
+			else if (!w[i].shaded) /* the last that shares gets the rest */
+				h = --sharing_left ? each : room - fixed - each * (m - 1);
 			w[i].cell = (struct wlr_box){ x, y, cw, h };
 			w[i].main = false;
 			y += h + TILE_GAP;
