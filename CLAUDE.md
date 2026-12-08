@@ -30,8 +30,8 @@ CI (`.github/workflows/ci.yml`) runs `make lint`, a `-Werror` build, `make analy
 
 Unit-tested logic lives in modules that call nothing of the display code:
 `outputrc.c`, `sizehints.c`, `snaprules.c`, `tilelayout.c`, `activation.c`, `config.c`,
-`draw.c`, `color.c`, `keys.c`. `color.c` and `color.h` hold the colours mtk shares: no
-dependencies beyond the C library, changed here and copied to mtk unchanged.
+`draw.c`, `color.c`, `keys.c`, `launch.c`. `color.c` and `color.h` hold the colours mtk
+shares: no dependencies beyond the C library, changed here and copied to mtk unchanged.
 `NAME_test.c` is linked with `src/NAME.c` (and `UNIT_WITH_NAME`) and gets real data:
 views, outputs and wlroots' client state on the stack, mwmrc files
 (`tests/unit/mwmrc.h`), cairo buffers. The display code asks these modules and acts.
