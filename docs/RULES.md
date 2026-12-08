@@ -43,7 +43,7 @@ from the top, and acts on its answer.
 - **TILELAYOUT1.** `tileMainWidth` and `MWC_TILE_MAIN_WIDTH` are a whole number
   (NUMBER1) from 10 to 90, a `%` right after it optional. Anything else is ignored,
   and the log says so with the name and the value in quotes, so that a blank shows.
-  Unset says nothing.
+  Unset or empty says nothing, as for every setting.
 - **TILELAYOUT2.** The layout's area is the output's without the strip along the edge
   the icons pile up from, out to the innermost icon or icon box. The other edges
   stay.
@@ -61,9 +61,10 @@ from the top, and acts on its answer.
   left equally; one whose smallest height is more than its share gets that height,
   and the others share what then is left equally, until none of them needs more. The
   share is rounded down, the last of those sharing takes what rounding left, so the
-  column ends a gap above the area's bottom. A stack that fits looks as with equal
-  shares; only a window that would otherwise roll up makes it unequal, since a
-  smaller window still shows its content and a rolled up one none.
+  column ends a gap above the area's bottom. Where no smallest height is more than the
+  equal share rounded down, the stack looks as with equal shares; only a window that
+  needs more makes it unequal, since a smaller window still shows its content and a
+  rolled up one none.
 - **TILELAYOUT8.** While the smallest heights of the open stack windows add up to more
   than that room, one more rolls up: the lowest that has a title bar and is not
   focused, else the focused one, since it is the one in use. The main window never
