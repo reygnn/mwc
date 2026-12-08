@@ -544,4 +544,45 @@ stop nb
 stop nf
 finish
 
+# A window being moved is tried in the layout without being taken into it. When it
+# would be the oldest of a stack too long even rolled up, the try rolls it up too: what
+# it leaves behind must not stick to the window, which floats on.
+printf 'Mwm*tiling: true\n' >"$RC"
+begin
+wayland held size=900x200 min=900x100
+for n in $(seq 1 17); do
+	wayland "s$n" size=200x200 min=100x280
+done
+check "held is too wide for the stack and floats" "[ \"\$(get held tiled)\" = 0 ]"
+check "the column holds the others, rolled up" \
+	"[ \"\$(get s1 min)\" = 0 ] && [ \"\$(get s1 tiled)\" = 1 ] && [ \"\$(get s17 tile_main)\" = 1 ]"
+# The windows mapped after it cover it: Alt+Tab raises it.
+do_input hold alt
+for ((i = 0; i < 20; i++)); do
+	do_input key Tab
+	refresh
+	[ "$(get held active)" = 1 ] && break
+done
+do_input release alt
+check "held has the focus, on top" "[ \"\$(get held active)\" = 1 ]"
+hx=$(($(get held x) + 300)) hy=$(($(get held y) + $(get held th) + 50))
+do_input hold alt
+do_input move $hx $hy
+do_input down left
+do_input move $((hx + 40)) $((hy + 30))
+check "held is being moved" "[ \"\$(global cursor mode)\" = 1 ]"
+# 10 %: the stack is wide enough for held now, and with it too long: 17 rolled up are
+# 17 * 35 + 16 * 8 = 723 of 704.
+printf 'Mwm*tiling: true\nMwm*tileMainWidth: 10\n' >"$RC"
+reload_mwc
+check "held still floats, open" "[ \"\$(get held tiled)\" = 0 ] && [ \"\$(get held shaded)\" = 0 ]"
+do_input up left
+do_input release alt
+check "dropped, it is still open" "[ \"\$(get held tiled)\" = 0 ] && [ \"\$(get held shaded)\" = 0 ]"
+stop held
+for n in $(seq 1 17); do
+	stop "s$n"
+done
+finish
+
 echo "PASS: tile"

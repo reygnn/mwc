@@ -138,9 +138,10 @@ struct wlr_box tile_layout_area(struct server *server)
 
 /* Cells for list[0..n), main window first, through tile_plan(). Returns a window
  * that can't fit its cell, or NULL; *overflow says the stack column is full even
- * with every window in it shaded. */
+ * with every window in it shaded. Only if apply are cells and rolling kept: a try
+ * would leave a window it rolled up so after the round. */
 static struct view *plan(struct server *server, struct view **list, int n,
-	bool *overflow)
+	bool *overflow, bool apply)
 {
 	*overflow = false;
 	struct tile_window *w = calloc(n, sizeof(*w));
@@ -158,7 +159,7 @@ static struct view *plan(struct server *server, struct view **list, int n,
 		};
 	}
 	int misfit = tile_plan(w, n, tile_layout_area(server), main_pct, overflow);
-	for (int i = 0; i < n; i++) {
+	for (int i = 0; apply && i < n; i++) {
 		list[i]->shaded = w[i].shaded;
 		list[i]->auto_shaded = w[i].auto_shaded;
 		list[i]->tile = w[i].cell;
@@ -175,7 +176,7 @@ static bool fits(struct server *server, struct view *view)
 	int n;
 	struct view **list = tiled_windows(server, &n, view);
 	bool overflow = false;
-	struct view *misfit = n ? plan(server, list, n, &overflow) : view;
+	struct view *misfit = n ? plan(server, list, n, &overflow, false) : view;
 	free(list);
 	return misfit != view;
 }
@@ -217,7 +218,7 @@ void tile_arrange(struct server *server)
 		int n;
 		struct view **list = tiled_windows(server, &n, NULL);
 		bool overflow = false;
-		struct view *misfit = n ? plan(server, list, n, &overflow) : NULL;
+		struct view *misfit = n ? plan(server, list, n, &overflow, true) : NULL;
 		if (misfit && overflow) {
 			/* No room even rolled up: the oldest one becomes an icon, still
 			 * in reach, and the newest when restored. */
