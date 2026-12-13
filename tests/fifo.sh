@@ -170,9 +170,9 @@ across() {
 		fail "$what: ${t:-no result} s for 30 updates, expected $min to $max"
 	echo "ok: $what ($t s)"
 }
-# 28 refreshes: 0.19 s at 144 Hz, 0.47 s at 60. The frame is 76 wide. wlroots 0.20
-# counts a monitor only with more than a tenth of what is visible: at 1230, 26 pixels
-# of the frame are on the 144 Hz one, 50 on the 60 Hz one.
+# 28 refreshes: 0.19 s at 144 Hz, 0.47 s at 60. The frame is 76 wide, the surface in
+# it 64. wlroots 0.20 counts a monitor only with a tenth of the visible surface on it
+# (0.20.2: more than a tenth): at 1230, 20 of its 64 pixels are on the 144 Hz one.
 across "mostly on the 144 Hz monitor, it goes at 144" 1250 0.1 0.33
 case $(wlroots_version) in
 0.19.*) across "mostly on the 60 Hz monitor, it goes at 60 (wlroots 0.19)" 1230 0.36 0.9 ;;
