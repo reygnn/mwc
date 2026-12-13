@@ -303,10 +303,12 @@ SH
 	chmod +x "$SMOKE_DIR/mwc-smallshm"
 	mwc_plain=$MWC MWC=$SMOKE_DIR/mwc-smallshm
 else
-	shm_kb=$(df -k --output=avail /dev/shm | tail -n 1)
+	shm_kb=$(df -k --output=avail /dev/shm | tail -n 1 | tr -d ' ')
+	[[ $shm_kb =~ ^[0-9]+$ ]] || fail "df tells no free space for /dev/shm: '$shm_kb'"
 fi
-# 4096 pixels of 4 bytes make a row of 16 KiB; 16 rows more than fit. Above
-# 8192x4320 pixels mwc refuses the mode.
+# 4096 pixels of 4 bytes make a row of 16 KiB; 16 rows more than fit. Up to 8K pixels,
+# 135 MiB a buffer, as for an output set over wlr-output-management: more takes memory
+# a test machine may not have.
 shm_h=$((shm_kb / 16 + 16))
 [ "$shm_h" -le 8640 ] || fail "can't be tested here: /dev/shm has $shm_kb KiB free,\
  and unshare -rm can't mount a smaller one"
