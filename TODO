@@ -6,18 +6,32 @@ TODO
   overlay_cursor, also auch grim -c), in Software, bis sich das Zeigerbild
   ändert: eine Zeiger-Sitzung (wayvnc) bekommt dann kein Bild, normale
   Aufnahmen den Zeiger verzögert eingebacken. Über einem Client-Fenster
-  dauert das, bis der Zeiger eine Fläche wechselt. Ausweg: in output_frame
-  merken, wann software_cursor_locks auf 0 fällt, und das Bild neu setzen
-  wie output_back_on() — dafür müsste request_cursor die Fläche und den
-  Hotspot des Clients merken (wlr_cursor_set_surface übergeht dieselbe Fläche
-  ein zweites Mal), oder den Zeigerfokus kurz lösen, damit der Client sein Bild
-  neu schickt. Nach Aus und An über output-power bleibt das Bild eines Clients
-  dagegen erhalten: headless geprüft (foot, Zeiger-Sitzung), wlroots baut es
-  beim Einschalten selbst neu; auf DRM ungeprüft.
-  Für Clients mit cursor-shape-v1 (foot, GTK4) reicht es, server->client_shape
-  neu zu setzen wie in output_back_on().
+  dauert das, bis der Zeiger eine Fläche wechselt. In wlroots 0.20.2 Absicht
+  (wlr_output_lock_software_cursors schaltet nicht zurück) und auf master
+  unverändert (2026-12-13).
+  Upstream: wlroots#1254 ist genau das (2018, 2023 ungeprüft geschlossen),
+  wlroots#4143 die Folge, ein ungewollt eingebackener Zeiger (offen, von
+  emersion als bekannt bestätigt). MR 5443 (ext_image_capture_source_v1:
+  scene-based output capture, offen) behebt es für ext-image-copy-capture:
+  die Aufnahme rendert die Szene selbst, Zeiger nur auf Wunsch. Der
+  Compositor muss die neue Quelle selbst anlegen (für sway: sway#9269).
+  Also: für ext-image-copy-capture auf die Release mit MR 5443 warten und
+  die Quelle übernehmen. wlr-screencopy und export-dmabuf deckt der MR
+  nicht ab; dort bleibt der Fehler. Ausweg dafür, falls nötig: in
+  output_frame merken, wann software_cursor_locks auf 0 fällt, und das Bild
+  neu setzen wie output_back_on() — dafür müsste request_cursor die Fläche
+  und den Hotspot des Clients merken (wlr_cursor_set_surface übergeht
+  dieselbe Fläche ein zweites Mal), oder den Zeigerfokus kurz lösen, damit
+  der Client sein Bild neu schickt. Für Clients mit cursor-shape-v1 (foot,
+  GTK4) reicht es, server->client_shape neu zu setzen wie in
+  output_back_on(). Nach Aus und An über output-power bleibt das Bild eines
+  Clients dagegen erhalten: headless geprüft (foot, Zeiger-Sitzung), wlroots
+  baut es beim Einschalten selbst neu; auf DRM ungeprüft.
+  Links: https://gitlab.freedesktop.org/wlroots/wlroots/-/work_items/1254
+  https://gitlab.freedesktop.org/wlroots/wlroots/-/work_items/4143
+  https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/5443
   Abnahme: session.sh fängt den Zeiger nach einer Aufnahme mit "cursors"
-  und bekommt ein Bild; ein Upstream-Bericht an wlroots.
+  und bekommt ein Bild, über ext-image-copy-capture und wlr-screencopy.
 
 * wlroots 0.19 fallen lassen, sobald Ubuntu 0.20 hat (libwlroots-0.20-dev;
   ab und zu mit apt policy nachsehen). Dann tests/Containerfile.ubuntu, den
