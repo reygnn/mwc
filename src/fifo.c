@@ -35,6 +35,7 @@
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/util/addon.h>
 #include <wlr/util/log.h>
+#include <wlr/version.h>
 #include "fifo-v1-protocol.h"
 #include "mwc.h"
 
@@ -150,9 +151,11 @@ static void find_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *d
 		sb->buffer = buffer;
 }
 
-/* The output wlroots paces it by: frame callbacks and presentation feedback come from
- * the one most of it is on. *in_scene says whether it has a buffer in the scene. */
-static struct wlr_output *primary_output(struct wlr_surface *surface, struct view *view,
+/* The output wlroots paces it by, where it is in sight: frame callbacks and
+ * presentation feedback come from the one most of it is on in 0.19, from the one with
+ * the highest refresh it is on in 0.20 (6204fc3), the first of them in its outputs.
+ * *in_scene says whether it has a buffer in the scene. */
+static struct wlr_output *pacing_output(struct wlr_surface *surface, struct view *view,
 	bool *in_scene)
 {
 	struct surface_buffer sb = { surface, NULL };
@@ -160,7 +163,19 @@ static struct wlr_output *primary_output(struct wlr_surface *surface, struct vie
 		&fifo_server->scene->tree.node, find_buffer, &sb);
 	*in_scene = sb.buffer;
 	struct wlr_scene_output *so = sb.buffer ? sb.buffer->primary_output : NULL;
-	return so && so->output->enabled ? so->output : NULL;
+	if (!so)
+		return NULL;
+	struct wlr_output *output = so->output;
+#if WLR_VERSION_NUM >= (20 << 8)
+	/* 0.20.2 also passes over outputs of another scene (9d3ec64): mwc has one. */
+	output = NULL;
+	struct wlr_surface_output *o;
+	wl_list_for_each(o, &surface->current_outputs, link) {
+		if (!output || o->output->refresh > output->refresh)
+			output = o->output;
+	}
+#endif
+	return output && output->enabled ? output : NULL;
 }
 
 /* After the commit that raised the barrier: by now a newly mapped window is in the
@@ -179,7 +194,7 @@ static void watch_output(void *data)
 	bool hidden = view && (view_hidden(view) || view->shaded);
 	bool in_scene = false;
 	if (!hidden)
-		output = primary_output(fifo->surface, view, &in_scene);
+		output = pacing_output(fifo->surface, view, &in_scene);
 	/* No buffer in the scene yet: any output it is on. Not once it has one: wlroots
 	 * 0.20 keeps a surface on its outputs when it goes out of sight (9c3bfbe). */
 	wl_list_for_each(so, &fifo->surface->current_outputs, link) {

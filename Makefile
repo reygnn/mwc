@@ -2,7 +2,8 @@
 
 PREFIX ?= /usr/local
 PKG_CONFIG ?= pkg-config
-# wlroots 0.20, else 0.19 (Ubuntu 26.04); mwc uses nothing that differs between them.
+# wlroots 0.20, else 0.19 (Ubuntu 26.04); mwc uses nothing only one of them has, and
+# goes by WLR_VERSION_NUM only where wlroots behaves differently (src/fifo.c).
 WLROOTS := $(or $(firstword $(foreach p,wlroots-0.20 wlroots-0.19,\
 	$(if $(shell $(PKG_CONFIG) --exists $(p) && echo ok),$(p)))),wlroots-0.20)
 # The tests ask for the same one: wlroots_fixed in tests/lib.sh.

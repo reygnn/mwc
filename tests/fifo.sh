@@ -130,10 +130,10 @@ kill "$hold" 2>/dev/null
 wait "$hold" 2>/dev/null
 stop_mwc
 
-# Across two monitors it goes by the one most of it is on, as wlroots' frame callbacks
-# do: a strip on a 60 Hz monitor doesn't slow a game on a 144 Hz one, nor does a strip
-# on the 144 Hz one speed it up. Moved there last, the 60 Hz one is the first of its
-# outputs in wlroots.
+# Across two monitors the barrier goes by the monitor wlroots sends the frame callbacks
+# from, or a game would be slowed down or sped up between them: 0.19 takes the one most
+# of it is on, 0.20 the one with the highest refresh it is on (6204fc3). Moved there
+# last, the 60 Hz one is the first of its outputs in wlroots.
 export WLR_HEADLESS_OUTPUTS=2
 RC=$XDG_CONFIG_HOME/mwc/mwmrc
 mkdir -p "$(dirname "$RC")"
@@ -172,7 +172,11 @@ across() {
 }
 # 28 refreshes: 0.19 s at 144 Hz, 0.47 s at 60. The frame is 76 wide.
 across "mostly on the 144 Hz monitor, it goes at 144" 1250 0.1 0.33
-across "mostly on the 60 Hz monitor, it goes at 60" 1220 0.36 0.9
+case $(wlroots_version) in
+0.19.*) across "mostly on the 60 Hz monitor, it goes at 60 (wlroots 0.19)" 1220 0.36 0.9 ;;
+*) across "mostly on the 60 Hz monitor, it goes at 144 (wlroots 0.20)" 1220 0.1 0.33 ;;
+esac
+across "all of it on the 60 Hz monitor, it goes at 60" 1100 0.36 0.9
 stop_vinput
 stop_mwc
 unset WLR_HEADLESS_OUTPUTS

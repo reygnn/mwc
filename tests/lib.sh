@@ -66,13 +66,17 @@ require_tools() {
 	done
 }
 
+# The wlroots mwc was built against, as the Makefile names it: 0.19.2 and the like.
+wlroots_version() {
+	${PKG_CONFIG:-pkg-config} --modversion "${WLROOTS:-wlroots-0.20}" 2>/dev/null ||
+		${PKG_CONFIG:-pkg-config} --modversion wlroots-0.19 2>/dev/null
+}
+
 # True where wlroots has the fixes some cases test: 0.20 has them from 0.20.0, 0.19 from
-# 0.19.3; Ubuntu 26.04 has 0.19.2. The Makefile names the wlroots it built against.
-# Unknown counts as fixed, so the cases run.
+# 0.19.3; Ubuntu 26.04 has 0.19.2. Unknown counts as fixed, so the cases run.
 wlroots_fixed() {
 	local v major minor patch
-	v=$(${PKG_CONFIG:-pkg-config} --modversion "${WLROOTS:-wlroots-0.20}" 2>/dev/null ||
-		${PKG_CONFIG:-pkg-config} --modversion wlroots-0.19 2>/dev/null) || return 0
+	v=$(wlroots_version) || return 0
 	IFS=. read -r major minor patch <<<"$v"
 	patch=${patch%%[!0-9]*}
 	case $major.$minor in
