@@ -292,7 +292,7 @@ fi
 # is free there kills mwc with SIGBUS at the first frame; src/shmalloc.c takes memfds.
 # mwc gets a /dev/shm of 8 MiB in a mount namespace of its own. Where none can be made
 # (a container may forbid user namespaces), the output outgrows the /dev/shm there is,
-# 64 MiB in a container by default.
+# in a container by default 64 MiB (Docker) or 62.5 (Podman).
 shm_kb=8192
 if unshare -rm sh -c "mount -t tmpfs -o size=${shm_kb}k tmpfs /dev/shm" 2>/dev/null; then
 	cat >"$SMOKE_DIR/mwc-smallshm" <<SH
@@ -308,10 +308,10 @@ fi
 # 4096 pixels of 4 bytes make a row of 16 KiB; 16 rows more than fit. Above
 # 8192x4320 pixels mwc refuses the mode.
 shm_h=$((shm_kb / 16 + 16))
-[ "$shm_h" -le 8640 ] ||
-	fail "/dev/shm has $shm_kb KiB free and no smaller one can be made here"
+[ "$shm_h" -le 8640 ] || fail "can't be tested here: /dev/shm has $shm_kb KiB free,\
+ and unshare -rm can't mount a smaller one"
 cp "$RC" "$RC.kept"
-echo "Mwm*HEADLESS-1*outputMode: 4096x$shm_h" >"$RC"
+printf '%s\n' "Mwm*HEADLESS-1*outputMode: 4096x$shm_h" 'Mwm*rootBackground: #204060' >"$RC"
 begin 4096 "$shm_h"
 output_is "a 4096x$shm_h output, larger than /dev/shm's $shm_kb KiB" HEADLESS-1 0 0 4096 "$shm_h"
 # Not with grim, whose own buffer would be in /dev/shm too: capturec takes a memfd.
@@ -320,9 +320,9 @@ bottom_drawn() {
 	WAYLAND_DISPLAY=wayland-0 build/capturec frame HEADLESS-1 "$SMOKE_DIR/big.png" \
 		>/dev/null 2>&1 || return 1
 	got=$(build/pngtool pixel "$SMOKE_DIR/big.png" 2048 $((shm_h - 1)))
-	[ -n "$got" ] && [ "$got" != 000000 ]
+	[ "$got" = 204060 ]
 }
-wait_for "and it is drawn" bottom_drawn
+wait_for "and it is drawn to the bottom" bottom_drawn
 finish
 mv "$RC.kept" "$RC"
 if [ -n "${mwc_plain-}" ]; then
