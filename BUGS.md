@@ -80,6 +80,14 @@ bring that about, most easily on headless and nested monitors, the ones a VNC or
 server uses. Fixed on wlroots' master (commit 40640950), in no release yet. Hence
 `outputManagement` is off by default (CAVEATS.md).
 
+After a capture with the pointer painted in (`grim -c`, `wayrdp -r`, wayvnc with
+`--render-cursor`), wlroots 0.19.2 and 0.20.2 keep drawing the pointer in software
+until its image changes: a viewer that gets the pointer apart (wayrdp without `-r`,
+wayvnc) has none, and captures that don't ask for it have it in them. Over a window it
+comes back when the pointer moves to another surface or changes shape. Known upstream
+(wlroots issues 1254 and 4143); merge request 5443, not merged, fixes it for
+ext-image-copy-capture. Planned in TODO.
+
 Mutter 51.2, both also on Mutter's main (commit fda760c), seen with `tests/vinput.c`
 through its RemoteDesktop session:
 
