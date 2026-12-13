@@ -286,6 +286,50 @@ else
 	echo "ok: and mwc ends cleanly (no valgrind: not checked for writes into freed memory)"
 fi
 
+# ---- an output larger than /dev/shm --------------------------------------------------
+
+# wlroots' shm allocator puts an output's buffers in /dev/shm, and one larger than what
+# is free there kills mwc with SIGBUS at the first frame; src/shmalloc.c takes memfds.
+# mwc gets a /dev/shm of 8 MiB in a mount namespace of its own. Where none can be made
+# (a container may forbid user namespaces), the output outgrows the /dev/shm there is,
+# 64 MiB in a container by default.
+shm_kb=8192
+if unshare -rm sh -c "mount -t tmpfs -o size=${shm_kb}k tmpfs /dev/shm" 2>/dev/null; then
+	cat >"$SMOKE_DIR/mwc-smallshm" <<SH
+#!/bin/sh
+exec unshare -rm sh -c 'mount -t tmpfs -o size=${shm_kb}k tmpfs /dev/shm && exec "\$0" "\$@"' \
+	"$(readlink -f "$MWC")" "\$@"
+SH
+	chmod +x "$SMOKE_DIR/mwc-smallshm"
+	mwc_plain=$MWC MWC=$SMOKE_DIR/mwc-smallshm
+else
+	shm_kb=$(df -k --output=avail /dev/shm | tail -n 1)
+fi
+# 4096 pixels of 4 bytes make a row of 16 KiB; 16 rows more than fit. Above
+# 8192x4320 pixels mwc refuses the mode.
+shm_h=$((shm_kb / 16 + 16))
+[ "$shm_h" -le 8640 ] ||
+	fail "/dev/shm has $shm_kb KiB free and no smaller one can be made here"
+cp "$RC" "$RC.kept"
+echo "Mwm*HEADLESS-1*outputMode: 4096x$shm_h" >"$RC"
+begin 4096 "$shm_h"
+output_is "a 4096x$shm_h output, larger than /dev/shm's $shm_kb KiB" HEADLESS-1 0 0 4096 "$shm_h"
+# Not with grim, whose own buffer would be in /dev/shm too: capturec takes a memfd.
+bottom_drawn() {
+	local got
+	WAYLAND_DISPLAY=wayland-0 build/capturec frame HEADLESS-1 "$SMOKE_DIR/big.png" \
+		>/dev/null 2>&1 || return 1
+	got=$(build/pngtool pixel "$SMOKE_DIR/big.png" 2048 $((shm_h - 1)))
+	[ -n "$got" ] && [ "$got" != 000000 ]
+}
+wait_for "and it is drawn" bottom_drawn
+finish
+mv "$RC.kept" "$RC"
+if [ -n "${mwc_plain-}" ]; then
+	MWC=$mwc_plain
+	unset mwc_plain
+fi
+
 # ---- idle ---------------------------------------------------------------------------
 
 idles() { grep -c '^idle' "$SMOKE_DIR/watch.events"; }

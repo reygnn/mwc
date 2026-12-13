@@ -19,12 +19,6 @@ TODO
   Abnahme: session.sh fängt den Zeiger nach einer Aufnahme mit "cursors"
   und bekommt ein Bild; ein Upstream-Bericht an wlroots.
 
-* Ein Test mit einem Output größer als /dev/shm (headless, im Container aus
-  tests/Containerfile, dort 64 MiB). src/shmalloc.c legt seine Puffer mit
-  memfd_create an, wlroots' shm-Allocator auch in 0.20.2 mit shm_open in
-  /dev/shm: ein größerer Puffer brächte mwc dort mit SIGBUS zu Fall. Der Test
-  hält fest, dass shmalloc.c das verhindert.
-
 * wlroots 0.19 fallen lassen, sobald Ubuntu 0.20 hat (libwlroots-0.20-dev;
   ab und zu mit apt policy nachsehen). Dann tests/Containerfile.ubuntu, den
   CI-Job ubuntu, wlroots_fixed in tests/lib.sh und den Absatz zu wlroots 0.19.2
