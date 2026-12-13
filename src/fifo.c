@@ -167,7 +167,8 @@ static struct wlr_output *pacing_output(struct wlr_surface *surface, struct view
 		return NULL;
 	struct wlr_output *output = so->output;
 #if WLR_VERSION_NUM >= (20 << 8)
-	/* 0.20.2 also passes over outputs of another scene (9d3ec64): mwc has one. */
+	/* 0.20.1 and later also pass over suspended outputs (9d3ec64), which with one
+	 * scene are those of a surface in sight on none: returned above. */
 	output = NULL;
 	struct wlr_surface_output *o;
 	wl_list_for_each(o, &surface->current_outputs, link) {
