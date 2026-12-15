@@ -101,14 +101,12 @@ static void switch_to(struct tab_group *g, struct view *to, struct view *from, b
 
 	int w, h;
 	asked_size(from, &w, &h);
-	/* Fullscreen doesn't move over, and the group's place is what it would go back to. */
 	bool from_full = from->fullscreen;
-	if (from_full) {
-		w = from->saved.width;
-		h = from->saved.height;
-	}
 	view_hand_over_place(to, from);
+	/* Fullscreen doesn't move over, and the group's place is what it would go back to. */
 	if (from_full) {
+		w = to->saved.width;
+		h = to->saved.height;
 		to->x = to->saved.x;
 		to->y = to->saved.y;
 	}

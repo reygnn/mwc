@@ -419,6 +419,13 @@ void view_hand_over_place(struct view *to, struct view *from)
 	to->x = from->x;
 	to->y = from->y;
 	to->saved = from->saved;
+	/* A size of 0 to go back to was from's to choose, as it never was free (maximized
+	 * before its first buffer): to has a size of its own for that (tabs.c), which
+	 * stays the group's, as a floating group shares one size. */
+	if (!to->saved.width && !to->saved.height) {
+		to->saved.width = to->tab_own_w;
+		to->saved.height = to->tab_own_h;
+	}
 	to->fit_px = from->fit_px;
 	to->fit_py = from->fit_py;
 	to->fit_output = from->fit_output;

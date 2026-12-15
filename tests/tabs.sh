@@ -1087,6 +1087,36 @@ stop lone
 stop other
 finish
 
+# ---- a place with no size of its own ---------------------------------------------------
+
+# A window maximized before its first buffer never had a size of its own; the 0 it
+# would go back to says so. A window joining it has a size of its own for that, which
+# it gets by keys, not from size=: a 0 would give it that one.
+begin
+own_size() { # app: 400x300 by keys, from 320x240
+	local i
+	do_input key alt+F8
+	for i in 1 2 3 4 5 6 7 8; do do_input key Right; done
+	for i in 1 2 3 4 5 6; do do_input key Down; done
+	do_input key Return
+	check "$1 has a size of its own" "[ \"\$(get $1 w)\" = 400 ] && [ \"\$(get $1 h)\" = 300 ]"
+}
+wayland premax pre_late=max size=300x200
+check "maximized before its first buffer" "[ \"\$(get premax max)\" = 1 ]"
+wayland joins size=320x240
+own_size joins
+do_input key super+g
+shown "it joins the maximized one" joins
+check "in a group, maximized in its place" "[ \"\$(get joins tab)\" != -1 ] && \
+	[ \"\$(get premax tab)\" != -1 ] && [ \"\$(get joins max)\" = 1 ]"
+do_input key alt+F5
+check "restored, it has its own size, not the other's 0" \
+	"[ \"\$(get joins max)\" = 0 ] && [ \"\$(get joins w)\" = 400 ] && \
+	[ \"\$(get joins h)\" = 300 ]"
+stop joins
+stop premax
+finish
+
 # Two monitors: a wide window joining a right half of the left one stays on the left
 # one, whatever its own width was.
 export WLR_HEADLESS_OUTPUTS=2
