@@ -53,7 +53,10 @@ static void update_feedback(struct server *server)
 	} else if (server->grab.mode == CURSOR_MOVE) {
 		snprintf(buf, sizeof(buf), "%+d %+d", t->x, t->y);
 	} else {
-		snprintf(buf, sizeof(buf), "%d x %d", t->width, t->height);
+		/* In cells where the window has a size grid, as mwm with a resize increment. */
+		int w = t->width, h = t->height;
+		view_grid_steps(view, &w, &h);
+		snprintf(buf, sizeof(buf), "%d x %d", w, h);
 	}
 	feedback_show(server, buf, view->x + 1, view->y + 1);
 }
@@ -329,12 +332,15 @@ static void process_resize(struct server *server)
 	 * insists; then what the client asks for. The opposite edge stays. */
 	int cw = right - left - frame_extra_w(view);
 	int ch = bottom - top - frame_extra_h(view);
-	int min_cw = frame_title(view) ? 3 * theme.title_height + 24 : 16;
+	int min_cw = frame_title(view) ? 3 * theme.title_height + 24 : 16, min_ch = 8;
 	if (cw < min_cw)
 		cw = min_cw;
-	if (ch < 8)
-		ch = 8;
+	if (ch < min_ch)
+		ch = min_ch;
 	view_apply_size_hints(view, &cw, &ch);
+	/* A size mwc picks: on the window's grid if it has one (sizegrid.c). A tiled
+	 * window never gets here: it has no FUNC_RESIZE (hints.c). */
+	view_apply_size_grid(view, &cw, &ch, min_cw, min_ch);
 	/* The axis not dragged keeps its size. */
 	if (!(edges & (WLR_EDGE_LEFT | WLR_EDGE_RIGHT)))
 		cw = server->grab.orig.width;

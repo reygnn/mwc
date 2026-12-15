@@ -34,14 +34,17 @@ SRC = src/main.c src/view.c src/frame.c src/menu.c \
 	src/shmalloc.c src/fifo.c src/desktop.c src/workspace.c src/iconbox.c \
 	src/dock.c src/outputrc.c src/sizehints.c src/snaprules.c src/configview.c \
 	src/tilelayout.c src/color.c src/activation.c src/toast.c src/launch.c \
-	src/output.c src/spawn.c src/grab.c src/keys.c src/placement.c src/number.c
+	src/output.c src/spawn.c src/grab.c src/keys.c src/placement.c src/number.c \
+	src/sizegrid.c
 # Protocols mwc implements itself, not through wlroots: their glue code too.
-PROTO_CODE = build/fifo-v1-protocol.c build/ext-workspace-v1-protocol.c
+PROTO_CODE = build/fifo-v1-protocol.c build/ext-workspace-v1-protocol.c \
+	build/mwc-size-grid-v1-protocol.c build/xdg-shell-protocol.c
 OBJ = $(SRC:src/%.c=build/%.o) $(PROTO_CODE:.c=.o)
 PROTO = build/xdg-shell-protocol.h build/wlr-layer-shell-unstable-v1-protocol.h \
 	build/wlr-output-power-management-unstable-v1-protocol.h \
 	build/ext-image-copy-capture-v1-protocol.h build/fifo-v1-protocol.h \
-	build/ext-workspace-v1-protocol.h build/cursor-shape-v1-protocol.h
+	build/ext-workspace-v1-protocol.h build/cursor-shape-v1-protocol.h \
+	build/mwc-size-grid-v1-protocol.h
 
 all: mwc
 
@@ -67,6 +70,18 @@ build/ext-workspace-v1-protocol.h: $(WAYLAND_PROTOCOLS)/staging/ext-workspace/ex
 	$(WAYLAND_SCANNER) server-header $< $@
 
 build/ext-workspace-v1-protocol.c: $(WAYLAND_PROTOCOLS)/staging/ext-workspace/ext-workspace-v1.xml | build
+	$(WAYLAND_SCANNER) private-code $< $@
+
+# mwc_size_grid_v1, mwc's own, see src/sizegrid.c.
+build/mwc-size-grid-v1-protocol.h: protocols/mwc-size-grid-v1.xml | build
+	$(WAYLAND_SCANNER) server-header $< $@
+
+build/mwc-size-grid-v1-protocol.c: protocols/mwc-size-grid-v1.xml | build
+	$(WAYLAND_SCANNER) private-code $< $@
+
+# It names xdg_toplevel, whose interface wlroots keeps to itself: mwc's own copy, which
+# libwayland takes for the same by its name.
+build/xdg-shell-protocol.c: $(WAYLAND_PROTOCOLS)/stable/xdg-shell/xdg-shell.xml | build
 	$(WAYLAND_SCANNER) private-code $< $@
 
 # wlroots' own header for it includes this one. In wayland-protocols from 1.32 on.
@@ -255,7 +270,7 @@ lint:
 # part of make test or make check, and without the scripts that go by timing.
 # Left out, as they go by timing a slowed-down mwc can't keep: layer, move, fifo, rdp,
 # and state, whose clients act on timers of their own.
-VALGRIND_TESTS = smoke input-test wallpaper-test config-test window-test snap-test \
+VALGRIND_TESTS = smoke input-test wallpaper-test config-test window-test grid-test snap-test \
 	outputs-test tile-test crash-test pointer-test misc-test session-test \
 	tabs-test desktop-test iconbox-test dock-test
 
@@ -363,7 +378,8 @@ XDGC_GEN = build/xdg-decoration-unstable-v1-client.h \
 	build/server-decoration-code.c build/viewporter-client.h \
 	build/viewporter-code.c build/xdg-activation-v1-client.h \
 	build/xdg-activation-v1-code.c build/cursor-shape-v1-client.h \
-	build/cursor-shape-v1-code.c build/tablet-unstable-v2-code.c
+	build/cursor-shape-v1-code.c build/tablet-unstable-v2-code.c \
+	build/mwc-size-grid-v1-client.h build/mwc-size-grid-v1-code.c
 
 build/cursor-shape-v1-client.h: $(WAYLAND_PROTOCOLS)/staging/cursor-shape/cursor-shape-v1.xml | build
 	$(WAYLAND_SCANNER) client-header $< $@
@@ -387,12 +403,15 @@ build/xdgc: tests/xdgc.c $(XDGC_GEN)
 		build/xdg-decoration-unstable-v1-code.c build/xdg-shell-code.c \
 		build/server-decoration-code.c build/viewporter-code.c \
 		build/xdg-activation-v1-code.c build/cursor-shape-v1-code.c \
-		build/tablet-unstable-v2-code.c $(shell $(PKG_CONFIG) --libs wayland-client)
+		build/tablet-unstable-v2-code.c build/mwc-size-grid-v1-code.c \
+		$(shell $(PKG_CONFIG) --libs wayland-client)
 
-build/badclient: tests/badclient.c build/xdg-shell-client.h build/xdg-shell-code.c
+build/badclient: tests/badclient.c build/xdg-shell-client.h build/xdg-shell-code.c \
+		build/mwc-size-grid-v1-client.h build/mwc-size-grid-v1-code.c
 	$(CC) -O2 -g -std=c11 -Wall -Wextra -Wno-unused-parameter -Ibuild \
 		$(shell $(PKG_CONFIG) --cflags wayland-client) -o $@ tests/badclient.c \
-		build/xdg-shell-code.c $(shell $(PKG_CONFIG) --libs wayland-client)
+		build/xdg-shell-code.c build/mwc-size-grid-v1-code.c \
+		$(shell $(PKG_CONFIG) --libs wayland-client)
 
 # Switches outputs off and on.
 POWERC_GEN = build/wlr-output-power-management-unstable-v1-client.h \
@@ -521,6 +540,9 @@ snap-test: mwc build/vinput build/pngtool build/xdgc build/layerc
 move-test: mwc build/vinput build/pngtool build/xdgc
 	tests/move.sh
 
+grid-test: mwc build/vinput build/xdgc build/badclient
+	tests/grid.sh
+
 window-test: mwc build/vinput build/pngtool build/xdgc build/layerc
 	tests/window.sh
 
@@ -559,7 +581,7 @@ mutter-test: build/vinput build/badclient build/xdgc
 	dbus-run-session -- tests/mutter.sh
 
 test: unit schemes-test smoke input-test wallpaper-test config-test layer-test window-test \
-	move-test snap-test outputs-test tile-test crash-test nomem-test pointer-test state-test misc-test session-test tabs-test fifo-test rdp-test desktop-test iconbox-test dock-test \
+	move-test grid-test snap-test outputs-test tile-test crash-test nomem-test pointer-test state-test misc-test session-test tabs-test fifo-test rdp-test desktop-test iconbox-test dock-test \
 	matrix-test build-test
 
 clean:
@@ -568,4 +590,4 @@ clean:
 .SECONDARY: $(VINPUT_CODE) $(LAYERC_GEN) $(XDGC_GEN) $(POWERC_GEN) $(OUTPUTC_GEN) \
 	$(CAPTUREC_GEN) $(FIFOC_GEN) $(IDLEC_GEN) build/ext-workspace-v1-client.h \
 	build/ext-workspace-v1-code.c
-.PHONY: matrix-test kwin-test mutter-test walk unit schemes schemes-test build-test lint analyze valgrind check fuzz fuzz-replay dock-test iconbox-test desktop-test rdp-test fifo-test tabs-test all install uninstall smoke input-test wallpaper-test config-test layer-test window-test move-test snap-test outputs-test tile-test crash-test nomem-test pointer-test state-test misc-test session-test test clean
+.PHONY: grid-test matrix-test kwin-test mutter-test walk unit schemes schemes-test build-test lint analyze valgrind check fuzz fuzz-replay dock-test iconbox-test desktop-test rdp-test fifo-test tabs-test all install uninstall smoke input-test wallpaper-test config-test layer-test window-test move-test snap-test outputs-test tile-test crash-test nomem-test pointer-test state-test misc-test session-test test clean

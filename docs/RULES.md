@@ -1,10 +1,10 @@
 # Rules
 
-What the modules `tests/unit` checks promise. So far `tilelayout.c` and `number.c`;
-the others follow as work reaches them. What must hold for the window state at any moment is in
-`tests/invariants.awk`, what clients see in the scripts of `tests/`, what an mwmrc
-resource means in README.md. A rule has a name (`TILELAYOUT3`) that a comment at the
-code and a test name.
+What the modules `tests/unit` checks promise. So far `tilelayout.c`, `number.c` and
+`sizehints.c`; the others follow as work reaches them. What must hold for the window
+state at any moment is in `tests/invariants.awk`, what clients see in the scripts of
+`tests/`, what an mwmrc resource means in README.md. A rule has a name (`TILELAYOUT3`)
+that a comment at the code and a test name.
 
 
 ## 1. Model
@@ -107,6 +107,39 @@ Not under these rules: `XCURSOR_SIZE`, libXcursor's variable, which it reads wit
 `atoi` as mwc does; the `+x+y` of a geometry, where the sign is syntax and `config.c`
 checks the digits itself; `MWC_TOAST_MS`, for the tests only and ignored without a
 word.
+
+
+### 2.3 sizehints: a window's size limits and its size grid
+
+`read_xdg_size_hints()`, `view_fixed()`, `view_apply_size_hints()`,
+`view_apply_size_grid()`, `view_grid_steps()` and `view_key_steps()` in `mwc.h`;
+`sizehints.c`, `sizehints_test.c`. The limits are the client's xdg min and max size.
+The grid is what a client says with mwc_size_grid_v1 (`sizegrid.c`), a terminal's
+cells, base and increment from 0 and 1 up to INT32_MAX: `grab.c` asks for it in a
+resize, and nothing else does, as what fills a place has that place's size. A resized
+tab group takes the shown tab's grid. Each rule holds for width and height apart.
+
+- **SIZEHINTS1.** A limit is the client's, 0 for none, and `VIEW_MAX_SIZE` at most:
+  wlroots lets INT32_MAX through, and frame sizes and placement would overflow.
+- **SIZEHINTS2.** A window is fixed when it has a largest size both ways and its
+  smallest is the same.
+- **SIZEHINTS3.** A size within the limits is raised to the smallest, then cut to the
+  largest where there is one, and is 1 at least.
+- **SIZEHINTS4.** A grid is a base and an increment: its sizes are the base and n
+  increments, n at least 1. An increment of 0 is no grid, and the size stays.
+- **SIZEHINTS5.** A size onto the grid is the grid's next size below it, or the size
+  itself where it is one. Below the grid's first size it is that one.
+- **SIZEHINTS6.** The caller's floor (in a resize, what the frame's buttons need) and
+  the window's smallest size both hold: under the larger of them, the size is the
+  grid's first one that reaches it, not the one below.
+- **SIZEHINTS7.** The limits hold before the grid. Where the grid has no size from
+  the larger of floor and smallest size up to the largest size, or up to
+  `VIEW_MAX_SIZE`, the size stays as it came.
+- **SIZEHINTS8.** What a resize shows of a size: with a grid the whole increments in
+  it above the base, 0 at the base or under it; without one the size itself.
+- **SIZEHINTS9.** An arrow key in a resize moves the pointer by one increment where
+  the grid has a size up to `VIEW_MAX_SIZE`, with Shift or without; otherwise by 10
+  pixels, 1 with Shift. In a move, or without a window, always by pixels.
 
 
 ## 3. What the tests check

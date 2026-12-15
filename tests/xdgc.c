@@ -43,7 +43,10 @@
  *                  last input event it got, written to FILE), token_noinput FILE (one
  *                  without an input event, as mwt's bell asks), activate FILE (the
  *                  main window asks for the focus with the token in FILE), shape NAME
- *                  (asks for that pointer shape now, wherever the pointer is)
+ *                  (asks for that pointer shape now, wherever the pointer is),
+ *                  grid BWxBH+IWxIH (sets that size grid now, any int32), ungrid
+ *                  (destroys its size grid object), grid_again (asks for a second
+ *                  size grid object for the main window)
  *     caps=1       print the wm_capabilities each window is offered:
  *                  "caps NAME max=M min=N"
  *     fs_output=N  a moment after mapping, ask for fullscreen on the Nth wl_output,
@@ -73,8 +76,12 @@
  *                  says "fixed"
  *     sub=X,Y,W,H  once mapped, a WxH subsurface at X,Y, 2040a0, as GTK3 shows its
  *                  tooltips; says "sub added"
+ *     grid=BWxBH+IWxIH  before the first commit, the main window's size grid
+ *                  (mwc_size_grid_v1): a base and an increment each way, as a
+ *                  terminal has
  *
- * Disconnected by mwc, it says why when it ends: "error: no memory", or the error.
+ * Disconnected by mwc, it says why when it ends: "error: no memory", or the error, a
+ * protocol error with the interface and its code: "error: Protocol error: NAME N".
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -93,6 +100,7 @@
 #include "viewporter-client.h"
 #include "xdg-activation-v1-client.h"
 #include "cursor-shape-v1-client.h"
+#include "mwc-size-grid-v1-client.h"
 #include "xdg-decoration-unstable-v1-client.h"
 #include "xdg-shell-client.h"
 
@@ -124,6 +132,9 @@ static struct wp_cursor_shape_manager_v1 *shape_manager;
 static uint32_t shape; /* 0: none */
 static struct wl_pointer *the_pointer;
 static uint32_t enter_serial; /* of the last pointer enter, for a shape */
+static struct mwc_size_grid_manager_v1 *grid_manager;
+static struct mwc_size_grid_v1 *size_grid; /* the main window's */
+static const char *grid_arg;
 
 static uint32_t shape_named(const char *v)
 {
@@ -176,8 +187,14 @@ static struct wl_display *the_display;
 static void say_error(void)
 {
 	int err = the_display ? wl_display_get_error(the_display) : 0;
-	if (err)
+	if (err == EPROTO) {
+		const struct wl_interface *interface = NULL;
+		uint32_t code = wl_display_get_protocol_error(the_display, &interface, NULL);
+		printf("error: %s: %s %u\n", strerror(err), interface ? interface->name : "?",
+			code);
+	} else if (err) {
 		printf("error: %s\n", err == ENOMEM ? "no memory" : strerror(err));
+	}
 }
 
 /* Wait that long while still answering the compositor. */
@@ -519,7 +536,24 @@ static void registry_global(void *data, struct wl_registry *registry,
 			&org_kde_kwin_server_decoration_manager_interface, 1);
 	} else if (strcmp(interface, wp_viewporter_interface.name) == 0) {
 		viewporter = wl_registry_bind(registry, name, &wp_viewporter_interface, 1);
+	} else if (strcmp(interface, mwc_size_grid_manager_v1_interface.name) == 0) {
+		grid_manager = wl_registry_bind(registry, name,
+			&mwc_size_grid_manager_v1_interface, 1);
 	}
+}
+
+/* The toplevel's size grid from "BWxBH+IWxIH"; the numbers go out as they are, for
+ * mwc to judge. */
+static void set_grid(struct xdg_toplevel *toplevel, const char *v)
+{
+	int bw, bh, iw, ih;
+	if (!grid_manager || sscanf(v, "%dx%d+%dx%d", &bw, &bh, &iw, &ih) != 4) {
+		fprintf(stderr, "xdgc: no size grid %s\n", v);
+		return;
+	}
+	if (!size_grid)
+		size_grid = mwc_size_grid_manager_v1_get_size_grid(grid_manager, toplevel);
+	mwc_size_grid_v1_set_grid(size_grid, bw, bh, iw, ih);
 }
 
 static void registry_global_remove(void *data, struct wl_registry *registry,
@@ -566,6 +600,8 @@ static struct window *open_window(const char *app, struct window *parent,
 		xdg_toplevel_set_min_size(win->toplevel, min_w, min_h);
 		xdg_toplevel_set_max_size(win->toplevel, max_w, max_h);
 	}
+	if (limits && grid_arg)
+		set_grid(win->toplevel, grid_arg);
 	if (!client_side && !late_frame && !early_frame && deco_manager) {
 		win->deco = zxdg_decoration_manager_v1_get_toplevel_decoration(deco_manager,
 			win->toplevel);
@@ -793,6 +829,13 @@ static bool command(struct wl_display *display, char *line)
 		ask_shape(shape_named(arg));
 	else if (!strcmp(line, "shape"))
 		fprintf(stderr, "xdgc: no shape %s\n", arg ? arg : "");
+	else if (!strcmp(line, "grid") && arg)
+		set_grid(main_win->toplevel, arg);
+	else if (!strcmp(line, "ungrid") && size_grid) {
+		mwc_size_grid_v1_destroy(size_grid);
+		size_grid = NULL;
+	} else if (!strcmp(line, "grid_again") && grid_manager)
+		mwc_size_grid_manager_v1_get_size_grid(grid_manager, main_win->toplevel);
 	return true;
 }
 
@@ -906,6 +949,8 @@ int main(int argc, char *argv[])
 			opaque = atoi(v);
 		else if (!strcmp(argv[i], "own_size"))
 			own_size = atoi(v);
+		else if (!strcmp(argv[i], "grid"))
+			grid_arg = v;
 		else if (!strcmp(argv[i], "caps"))
 			print_caps = atoi(v);
 		else if (!strcmp(argv[i], "fs_output"))

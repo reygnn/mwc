@@ -8,6 +8,8 @@
  *   badclient menu        the same with show_window_menu
  *   badclient popup       destroy the toplevel, then get_popup with its xdg_surface
  *   badclient nested      popup of a popup whose toplevel is gone
+ *   badclient grid        a size grid (mwc_size_grid_v1), destroy the toplevel, then
+ *                         set the grid again with the object that is left
  *   badclient remap       map, unmap with a null buffer, ask to maximize, map again
  *
  * These map a window, and log what the pointer and keyboard do to it:
@@ -39,12 +41,14 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <wayland-client.h>
+#include "mwc-size-grid-v1-client.h"
 #include "xdg-shell-client.h"
 
 static struct wl_compositor *compositor;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct wl_seat *seat;
+static struct mwc_size_grid_manager_v1 *grid_manager;
 static struct wl_data_device_manager *ddm;
 static struct wl_display *display;
 
@@ -77,6 +81,9 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 	else if (!strcmp(interface, wl_data_device_manager_interface.name))
 		ddm = wl_registry_bind(registry, name,
 			&wl_data_device_manager_interface, 3);
+	else if (!strcmp(interface, mwc_size_grid_manager_v1_interface.name))
+		grid_manager = wl_registry_bind(registry, name,
+			&mwc_size_grid_manager_v1_interface, 1);
 }
 
 static void registry_global_remove(void *data, struct wl_registry *r, uint32_t name)
@@ -699,14 +706,28 @@ int main(int argc, char *argv[])
 			xdg_toplevel_show_window_menu(top, seat, 0, 0, 0);
 		wl_display_roundtrip(display);
 		struct xdg_surface *popup = NULL;
+		struct mwc_size_grid_v1 *grid = NULL;
 		if (!strcmp(mode, "nested"))
 			popup = make_popup(xdg);
+		if (!strcmp(mode, "grid")) {
+			/* Without the global the test would test nothing. */
+			if (!grid_manager) {
+				fprintf(stderr, "badclient: no mwc_size_grid_manager_v1\n");
+				return 1;
+			}
+			grid = mwc_size_grid_manager_v1_get_size_grid(grid_manager, top);
+			mwc_size_grid_v1_set_grid(grid, 4, 6, 9, 18);
+		}
 		xdg_toplevel_destroy(top);
 		wl_display_roundtrip(display);
 		if (!strcmp(mode, "popup"))
 			make_popup(xdg);
 		else if (!strcmp(mode, "nested"))
 			make_popup(popup);
+		if (grid) {
+			mwc_size_grid_v1_set_grid(grid, 0, 0, 50, 50);
+			wl_display_roundtrip(display);
+		}
 		printf("done\n");
 	}
 	return run();

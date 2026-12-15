@@ -586,8 +586,9 @@ static void cursor_frame(struct wl_listener *listener, void *data)
 /* During a move or resize: arrows nudge the pointer, and so the window. */
 static void grab_key(struct server *server, uint32_t mods, xkb_keysym_t sym)
 {
-	int step = (mods & WLR_MODIFIER_SHIFT) ? 1 : 10;
-	int dx = 0, dy = 0;
+	int step_x, step_y, dx = 0, dy = 0;
+	view_key_steps(server->grab.mode == CURSOR_RESIZE ? server->grab.view : NULL,
+		mods & WLR_MODIFIER_SHIFT, &step_x, &step_y);
 	switch (sym) {
 	case XKB_KEY_Escape:
 		grab_cancel(server);
@@ -599,16 +600,16 @@ static void grab_key(struct server *server, uint32_t mods, xkb_keysym_t sym)
 		process_cursor_motion(server, 0);
 		return;
 	case XKB_KEY_Left:
-		dx = -step;
+		dx = -step_x;
 		break;
 	case XKB_KEY_Right:
-		dx = step;
+		dx = step_x;
 		break;
 	case XKB_KEY_Up:
-		dy = -step;
+		dy = -step_y;
 		break;
 	case XKB_KEY_Down:
-		dy = step;
+		dy = step_y;
 		break;
 	default:
 		return;

@@ -206,6 +206,8 @@ struct view {
 	unsigned base_funcs;   /* before tiling takes some away */
 	uint32_t wm_caps;      /* last sent, see xdg_publish_caps() */
 	int min_w, min_h, max_w, max_h; /* 0: no limit */
+	/* The sizes it can use, see sizegrid.c: base + n * inc; an inc of 0: any. */
+	int grid_base_w, grid_base_h, grid_inc_w, grid_inc_h;
 	bool hidden_with_parent; /* a dialog of a minimized window */
 	struct tab_group *group; /* NULL: alone */
 	struct wl_list tab_link; /* tab_group.members */
@@ -654,6 +656,12 @@ void views_output_gone(struct output *output);
 void read_xdg_size_hints(struct view *view);
 bool view_fixed(struct view *view);
 void view_apply_size_hints(struct view *view, int *w, int *h);
+/* A size onto its grid within its limits and the floor, see SIZEHINTS4 to 7. */
+void view_apply_size_grid(struct view *view, int *w, int *h, int floor_w, int floor_h);
+/* w, h in the grid's steps, or as they are without one: what a resize shows. */
+void view_grid_steps(struct view *view, int *w, int *h);
+/* How far an arrow key moves the pointer; view: the one resized, or NULL. */
+void view_key_steps(struct view *view, bool fine, int *dx, int *dy);
 
 /* ---- hints.c ------------------------------------------------------------ */
 
@@ -1196,6 +1204,11 @@ void dock_state(FILE *f);
 
 /* wp_fifo_v1, which SDL 3 needs for Wayland. */
 void fifo_init(struct server *server);
+
+/* ---- sizegrid.c ----------------------------------------------------------- */
+
+/* mwc_size_grid_v1, mwc's own: a terminal's cells, so that a resize ends on them. */
+void size_grid_init(struct server *server);
 
 /* ---- shmalloc.c ----------------------------------------------------------- */
 

@@ -40,8 +40,8 @@ Behaviour between clients and mwc stays with the scripts. LeakSanitizer is on, b
 fontconfig (`tests/unit/lsan.supp`).
 
 What these modules promise is in `docs/RULES.md`, one module at a time: so far
-`tilelayout.c` and `number.c`. A module's rules are written when work reaches it, by `docs/RULES.md`'s
-section 1.
+`tilelayout.c`, `number.c` and `sizehints.c`. A module's rules are written when work
+reaches it, by `docs/RULES.md`'s section 1.
 
 Polling helpers: `check`, `wait_for`, `pixel_is`, `pixel_isnt`, `reload_mwc` in
 `tests/lib.sh`. When a test client can't do what a test needs, extend it

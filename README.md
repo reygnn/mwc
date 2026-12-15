@@ -213,6 +213,14 @@ when the button is released. A box in the middle of the monitor shows the positi
 the size. `moveOpaque` drags the window itself. Escape during a drag also restores a
 window that was dragged out of its maximized state.
 
+A terminal can tell mwc its cells, with mwc's own protocol mwc_size_grid_v1
+(`protocols/mwc-size-grid-v1.xml`): a base size and an increment each way, as
+WM_NORMAL_HINTS has them on X11. A resize then stops at whole cells, the box shows
+columns and rows, and the terminal takes each size as it comes and chooses none itself.
+An arrow key in a resize is one cell, with Shift too. A window that fills a place keeps
+that place's size: maximized, fullscreen, snapped or tiled. A tab group takes the shown
+tab's cells, and the tabs behind it share that size. mwt speaks it.
+
 
 ## Snapping
 
@@ -475,7 +483,7 @@ dependencies the tests need libei and libsystemd, for `tests/vinput.c` under Mut
 
 `make test` runs every script in `tests/`, each also on its own as `make NAME-test`
 (`make smoke` for the first): smoke, input, wallpaper, config, layer, window, move,
-snap, outputs, tile, crash, pointer, state, misc, session, tabs, fifo, rdp, desktop,
+grid, snap, outputs, tile, crash, pointer, state, misc, session, tabs, fifo, rdp, desktop,
 iconbox, dock, matrix and build. All but build run mwc on a headless output with small
 clients in `tests/` that can ask for any hint, and check the state mwc writes and pixels
 in screenshots; build checks the Makefile with dry runs and an install into a scratch

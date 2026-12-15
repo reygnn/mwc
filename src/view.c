@@ -1166,9 +1166,12 @@ static void xdg_commit(struct wl_listener *listener, void *data)
 	view_apply_size(view, w, h, own);
 	/* wlroots repeats the size mwc asked for last with every configure, a change of
 	 * focus too, and an obedient client would shrink back to it. A size it chose
-	 * itself is the one to repeat; 0 already leaves the choice to it. */
+	 * itself is the one to repeat; 0 already leaves the choice to it. Not with a size
+	 * grid: there the size goes only from mwc to the client (sizegrid.c). */
 	struct wlr_xdg_toplevel *t = view->xdg_toplevel;
-	if (own && view_left_alone(view) && (t->scheduled.width || t->scheduled.height) &&
+	bool gridded = view->grid_inc_w || view->grid_inc_h;
+	if (own && !gridded && view_left_alone(view) &&
+			(t->scheduled.width || t->scheduled.height) &&
 			(t->scheduled.width != w || t->scheduled.height != h)) {
 		wlr_xdg_toplevel_set_size(t, w, h);
 		view->requested_w = w;
