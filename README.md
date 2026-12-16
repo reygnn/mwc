@@ -338,10 +338,10 @@ its strip is kept free like a panel's, but only over the dock. A window beside t
 may reach into the strip when it is snapped, pushed with Super+Shift+arrows or placed,
 by `geometry` counted from the monitor's edge there. A half and its quarters decide
 together, so they stay in line. A window the dock grows over moves out of the strip.
-Docked windows keep their frames, are on every desktop and stay above other windows.
-They cannot be moved, resized, minimized, maximized or made fullscreen, and neither
-tile nor join tab groups; Alt+Tab passes them by, a click gives them the keyboard.
-Their dialogs open outside.
+Docked windows keep their frames, if they have one, are on every desktop and stay
+above other windows. They cannot be moved, resized, minimized, maximized or made
+fullscreen, and neither tile nor join tab groups; Alt+Tab passes them by, a click
+gives them the keyboard. Their dialogs open outside.
 
     Mwm*pulseControl*dock:  true
     Mwm*deskControl*dock:   true
