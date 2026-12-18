@@ -7,7 +7,7 @@
  * when its window is hidden. SDL 3 prefers Wayland only where a compositor offers
  * this.
  *
- * wlroots has no implementation, 0.20.2 neither; this one is built on the surface's
+ * wlroots has no implementation, 0.20.3 neither; this one is built on the surface's
  * synced state and its cached-state locks:
  *
  * - set_barrier and wait_barrier are double-buffered, so they live in a

@@ -2,7 +2,7 @@
  * shmalloc.c - mwc's shared memory allocator, used where wlroots would pick its own
  *
  * The memory comes from memfd_create(), not /dev/shm: wlroots' allocator puts its
- * buffers there with shm_open() and ftruncate() (still in 0.19.3 and 0.20.2), and
+ * buffers there with shm_open() and ftruncate() (still in 0.19.3 and 0.20.3), and
  * one larger than what is free in it kills mwc with SIGBUS when it is first
  * touched. Docker and Podman give /dev/shm 64 MiB by default, room for barely two
  * buffers of a 4K headless output for a VNC or RDP server, shared with anything

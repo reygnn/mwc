@@ -85,6 +85,20 @@ wlroots_fixed() {
 	esac
 }
 
+# True where wlr-output-management survives two clients that hold different modes:
+# fixed in 0.20.3 (0866c182, 40640950 on master), in no release of 0.19.
+wlroots_output_management_fixed() {
+	local v major minor patch
+	v=$(wlroots_version) || return 0
+	IFS=. read -r major minor patch <<<"$v"
+	patch=${patch%%[!0-9]*}
+	case $major.$minor in
+	0.19) return 1 ;;
+	0.20) [ "${patch:-0}" -ge 3 ] ;;
+	*) return 0 ;;
+	esac
+}
+
 # wait_for <description> <command...>: poll until true or mwc died.
 wait_for() {
 	local what=$1 i

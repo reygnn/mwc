@@ -74,14 +74,14 @@ skipped there (`wlroots_fixed` in `tests/lib.sh`).
   with an axis source other than the wheel ends the session, as Ubuntu builds wlroots
   with assertions. Fixed in wlroots 0.19.3 (commit 878aebf).
 
-wlroots 0.19.2 and 0.20.2 abort in `head_send_state` when one client of
+wlroots 0.19 and 0.20 before 0.20.3 abort in `head_send_state` when one client of
 wlr-output-management has an object for a mode that another lacks. Any client can
 bring that about, most easily on headless and nested monitors, the ones a VNC or RDP
-server uses. Fixed on wlroots' master (commit 40640950), in no release yet. Hence
-`outputManagement` is off by default (CAVEATS.md).
+server uses. Fixed in wlroots 0.20.3 (commit 0866c182, 40640950 on master), in no
+release of 0.19. Hence `outputManagement` is off by default (CAVEATS.md).
 
 After a capture with the pointer painted in (`grim -c`, `wayrdp -r`, wayvnc with
-`--render-cursor`), wlroots 0.19.2 and 0.20.2 keep drawing the pointer in software
+`--render-cursor`), wlroots 0.19.2 and 0.20.3 keep drawing the pointer in software
 until its image changes: a viewer that gets the pointer apart (wayrdp without `-r`,
 wayvnc) has none, and captures that don't ask for it have it in them. Over a window it
 comes back when the pointer moves to another surface or changes shape. Known upstream

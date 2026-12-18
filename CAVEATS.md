@@ -17,9 +17,9 @@ they exist only with `MWC_VIRTUAL_INPUT=1` or in the tests.
 
 ## Output management
 
-wlr-output-management is off unless `Mwm*outputManagement: true`: wlroots aborts with
-two clients of it (BUGS.md). With it on, any client can change the monitors, and switch
-all of them off; then only such a client brings them back.
+wlr-output-management is off unless `Mwm*outputManagement: true`: wlroots before
+0.20.3 aborts with two clients of it (BUGS.md). With it on, any client can change the
+monitors, and switch all of them off; then only such a client brings them back.
 
 
 ## Programs mwc starts

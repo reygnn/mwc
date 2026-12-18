@@ -3,9 +3,12 @@
  * or RDP server that makes the output as large as the viewer's window.
  *
  *   outputc list
+ *   outputc hold
  *   outputc apply|test NAME [WIDTHxHEIGHT[@HZ]] [at X,Y] [scale S] [off|on] [alone]
  *
  * list prints one line per output: NAME on=1 w=1280 h=720 x=0 y=0 scale=100.
+ * hold prints "ready" once it has the outputs and stays connected until killed, a
+ * client that keeps what it was sent while others change the outputs.
  * apply and test leave the other outputs as they are; alone leaves them out of the
  * configuration, which the protocol forbids but wlroots lets through. Exits 0 if mwc took it, 1 if
  * it refused or the request came too late, 2 on a usage error, 3 if nothing came
@@ -236,7 +239,7 @@ static void timed_out(int sig)
 
 static int usage(void)
 {
-	fprintf(stderr, "usage: outputc list\n"
+	fprintf(stderr, "usage: outputc list|hold\n"
 		"       outputc apply|test NAME [WxH[@HZ]] [at X,Y] [scale S] [off|on] [alone]\n");
 	return 2;
 }
@@ -246,10 +249,11 @@ int main(int argc, char **argv)
 	if (argc < 2)
 		return usage();
 	bool list = !strcmp(argv[1], "list");
+	bool hold = !strcmp(argv[1], "hold");
 	bool apply = !strcmp(argv[1], "apply");
-	if (!list && !apply && strcmp(argv[1], "test"))
+	if (!list && !hold && !apply && strcmp(argv[1], "test"))
 		return usage();
-	if (!list && argc < 3)
+	if (!list && !hold && argc < 3)
 		return usage();
 	signal(SIGALRM, timed_out);
 	alarm(5);
@@ -269,6 +273,15 @@ int main(int argc, char **argv)
 	zwlr_output_manager_v1_add_listener(manager, &manager_listener, NULL);
 	while (!done && wl_display_dispatch(display) != -1)
 		;
+
+	if (hold) {
+		alarm(0);
+		printf("ready\n");
+		fflush(stdout);
+		while (wl_display_dispatch(display) != -1)
+			;
+		return 0;
+	}
 
 	if (list) {
 		for (int i = 0; i < n_heads; i++) {

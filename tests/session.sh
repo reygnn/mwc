@@ -541,6 +541,20 @@ reload
 output_is "a reload leaves it out" HEADLESS-2 0 0 0 0
 outputc apply HEADLESS-2 on || fail "and on again"
 check "on again in its place" "outputc list | grep -q '^HEADLESS-2 on=1 w=1280 h=720 x=0 y=720 '"
+# A client that got the monitor while it was on keeps its mode; the one switching it
+# on again came while it was off and has none. wlroots before 0.20.3 aborted then.
+if wlroots_output_management_fixed; then
+	outputc hold >"$SMOKE_DIR/hold.txt" 2>&1 &
+	holder=$!
+	check "a client holding the outputs" "grep -q ready '$SMOKE_DIR/hold.txt'"
+	outputc apply HEADLESS-2 off || fail "switching it off with a client holding it"
+	outputc apply HEADLESS-2 on || fail "and on again from a client that came meanwhile"
+	check "mwc stays, the monitor on" "outputc list | grep -q '^HEADLESS-2 on=1 '"
+	kill "$holder"
+	wait "$holder" 2>/dev/null
+else
+	echo "skip: two clients of wlr-output-management, wlroots without the fix"
+fi
 finish
 # Placed by wlroots, without outputPosition. A client changing one of them, naming all
 # as wlr-randr does or only that one, must leave the other where it is.

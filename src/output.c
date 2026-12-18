@@ -719,10 +719,10 @@ void outputs_init(struct server *server)
 	server->output_power_set_mode.notify = output_power_set_mode;
 	wl_signal_add(&output_power->events.set_mode, &server->output_power_set_mode);
 
-	/* Only when asked for, read once at startup. wlroots up to 0.20 aborts in its
-	 * own code when one client holds a custom mode another doesn't (fixed on its
-	 * master in 40640950): with headless or nested outputs, which only have custom
-	 * modes, any client can bring mwc down. */
+	/* Only when asked for, read once at startup. wlroots 0.19 and 0.20 before 0.20.3
+	 * abort in their own code when one client holds a custom mode another doesn't
+	 * (fixed in 0.20.3, 0866c182): with headless or nested outputs, which only have
+	 * custom modes, any client can bring mwc down. */
 	if (config_bool("outputManagement", config_get("outputManagement")) == 1) {
 		server->output_manager = wlr_output_manager_v1_create(server->display);
 		server->output_manager_apply.notify = output_manager_apply;
